@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7fb">
+    <title>Live Translator</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Live Translator home">
+          <span class="brand-icon" aria-hidden="true">↔</span>
+          <span>lingua<span class="brand-dot">.</span></span>
+        </a>
+        <span class="live-indicator"><span class="indicator-dot"></span> LIVE TRANSLATOR</span>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">MAKE EVERY VOICE UNDERSTOOD</p>
+        <h1 id="page-title">Conversations,<br><span>without borders.</span></h1>
+        <p class="intro-copy">Speak naturally. Your words and their translation appear as you talk.</p>
+      </section>
+
+      <section class="translator" aria-label="Live speech translator">
+        <div class="language-bar">
+          <label class="language-select">
+            <span class="sr-only">Spoken language</span>
+            <select id="source-language">
+              <option value="en-US">English (US)</option>
+              <option value="en-GB">English (UK)</option>
+              <option value="es-ES">Spanish</option>
+              <option value="fr-FR">French</option>
+              <option value="de-DE">German</option>
+              <option value="it-IT">Italian</option>
+              <option value="pt-BR">Portuguese</option>
+              <option value="ja-JP">Japanese</option>
+              <option value="ko-KR">Korean</option>
+              <option value="zh-CN">Chinese</option>
+              <option value="hi-IN">Hindi</option>
+            </select>
+          </label>
+          <span class="swap-icon" aria-hidden="true">⇄</span>
+          <label class="language-select target-select">
+            <span class="sr-only">Translation language</span>
+            <select id="target-language">
+              <option value="es">Spanish</option>
+              <option value="en">English</option>
+              <option value="fr">French</option>
+              <option value="de">German</option>
+              <option value="it">Italian</option>
+              <option value="pt">Portuguese</option>
+              <option value="ja">Japanese</option>
+              <option value="ko">Korean</option>
+              <option value="zh">Chinese</option>
+              <option value="hi">Hindi</option>
+              <option value="ar">Arabic</option>
+              <option value="ru">Russian</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="transcript-grid">
+          <article class="transcript-panel">
+            <div class="panel-heading">
+              <span class="panel-label"><span class="mic-icon" aria-hidden="true">●</span> YOU SAY</span>
+              <span class="panel-language" id="source-label">English (US)</span>
+            </div>
+            <p class="transcript-text placeholder" id="source-text" aria-live="polite">Your words will appear here…</p>
+          </article>
+          <article class="transcript-panel translation-panel">
+            <div class="panel-heading">
+              <span class="panel-label"><span class="translate-icon" aria-hidden="true">文</span> TRANSLATION</span>
+              <span class="panel-language" id="target-label">Spanish</span>
+            </div>
+            <p class="transcript-text placeholder" id="translated-text" aria-live="polite">Your translation will appear here…</p>
+          </article>
+        </div>
+
+        <div class="control-bar">
+          <p class="status" id="status" role="status">Ready when you are</p>
+          <button class="listen-button" id="listen-button" type="button">
+            <span class="button-icon" aria-hidden="true">●</span>
+            <span id="button-label">Start listening</span>
+          </button>
+          <button class="clear-button" id="clear-button" type="button">Clear</button>
+        </div>
+      </section>
+
+      <p class="privacy-note">Speech recognition is handled by your browser. Transcript text is sent to your configured translation service.</p>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
