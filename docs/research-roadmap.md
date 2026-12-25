@@ -16,7 +16,7 @@ The proposed stack includes Python, uv, PyTorch, Transformers, Datasets, SimulEv
 | Model / system | Role | Notes |
 |---|---|---|
 | [Haas-ja-v1.5](https://huggingface.co/third-intelligence/Haas-ja-v1.5) | E01 Japanese ASR baseline | Japanese only. Supports `verbatim` offline and native streaming on `ja_jp`. |
-| [Multilingual Whisper `small`](https://huggingface.co/Systran/faster-whisper-small) | Planned E01 Vietnamese ASR baseline | Offline Vietnamese transcription on `vi_vn`; WER is pending. |
+| [Multilingual Whisper `small`](https://huggingface.co/Systran/faster-whisper-small) | Planned E01 Vietnamese ASR baseline | Offline Vietnamese transcription on `vi_vn`. CER and WER are pending. |
 | Whisper with a streaming wrapper (e.g., SimulStreaming) | Streaming ASR candidate | Evaluate on the target language after establishing the offline baseline. |
 | M2M100 | MT baseline | Evaluate direct JA–VI and VI–JA |
 | NLLB-200 | MT research baseline | Non-commercial model license |

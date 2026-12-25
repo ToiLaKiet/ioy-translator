@@ -35,7 +35,7 @@ Both streaming architectures use the same event contract and evaluation harness 
 
 | ID | Experiment | Purpose |
 |---|---|---|
-| [E01](docs/run-experiments.md#e01-asr-only) | Japanese and Vietnamese ASR | Measure transcription quality separately with Japanese CER and Vietnamese WER |
+| [E01](docs/run-experiments.md#e01-asr-only) | ASR only | Compare Japanese and Vietnamese transcription with CER and WER |
 | E02 | MT with gold source transcript | Isolate MT quality without ASR errors |
 | E03 | Offline ASR → MT | Cascade reference |
 | E04 | Offline direct ST | Direct reference |
@@ -47,7 +47,7 @@ Both streaming architectures use the same event contract and evaluation harness 
 
 ## Documentation
 
-- [Run experiments](docs/run-experiments.md) covers E01 setup, run commands and scoring.
+- [Run experiments](docs/run-experiments.md) covers experiments setup, run commands and scoring.
 - [Datasets](docs/datasets.md) lists data sources, splits and the planned meeting benchmark.
 - [Metrics](docs/metrics.md) defines what to measure and how to compare runs.
 - [Research roadmap](docs/research-roadmap.md) tracks phases, candidate models and the streaming contract.

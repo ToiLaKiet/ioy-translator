@@ -53,16 +53,17 @@ def replay_stream(session, audio, block_samples, publish, *, sample_rate):
     return "".join(final).strip()
 
 
-def run_e01(config, output: Path):
-    from ioy_research.datasets.fleurs import Fleurs, LANGUAGES, REVISION, SAMPLE_RATE
+def run_e01_jpn(config, output: Path):
+    from ioy_research.datasets.fleurs import Fleurs, REVISION, SAMPLE_RATE
     from ioy_research.evaluation.asr_text import normalize_asr_text
     from ioy_research.models.asr.function import FunctionASR
     from ioy_research.models.asr.haas import Haas
-    from ioy_research.models.asr.http import HttpASR
 
-    backends = {"haas": Haas, "openapi": HttpASR, "function": FunctionASR}
+    backends = {"haas": Haas, "function": FunctionASR}
     asr_config = config["asr"].copy()
     backend_name = asr_config.pop("backend")
+    if backend_name not in backends:
+        raise ValueError(f"Unsupported ASR backend {backend_name!r}. Available local backends: haas, function")
     settings = config.get("run", {})
     mode = settings.get("mode", "offline")
     limit = settings.get("limit")
@@ -72,12 +73,12 @@ def run_e01(config, output: Path):
         raise ValueError("run.mode must be offline or stream")
     if batch_size < 1 or block_ms < 1 or (limit is not None and limit < 1):
         raise ValueError("batch_size, block_ms and limit must be positive")
-    if mode == "stream" and backend_name == "openapi":
-        raise ValueError("A multipart endpoint is offline; configure a function stream_entrypoint for live ASR")
     if output.exists():
         raise FileExistsError(output)
 
     dataset_config = config["dataset"]
+    if dataset_config["subset"] != "ja_jp":
+        raise ValueError(f"Unsupported Japanese E01 subset: {dataset_config['subset']}")
     dataset = Fleurs(
         Path(dataset_config.get("root", "data/raw/fleurs")),
         dataset_config["subset"], dataset_config["split"],
@@ -85,11 +86,10 @@ def run_e01(config, output: Path):
     references = list(dataset.references(limit))
     if not references:
         raise ValueError("Selected FLEURS split has no clips")
-    language = LANGUAGES[dataset.subset]
     with dataset.path.open("rb") as source:
         parquet_sha256 = hashlib.file_digest(source, "sha256").hexdigest()
 
-    audio_options = {"sample_rate": SAMPLE_RATE, "language": language}
+    audio_options = {"sample_rate": SAMPLE_RATE, "language": "ja"}
     streaming = mode == "stream"
     with ExitStack() as stack:
         backend = backends[backend_name](**asr_config)
@@ -148,6 +148,10 @@ def run_e01(config, output: Path):
     print(f"Wrote {len(references)} clips to {output}")
 
 
+def run_e01_vn(config, output: Path):
+    pass
+
+
 def _run_path(path):
     if len(path.parts) == 1 and path.name != ".." and not path.is_absolute():
         return RESULTS / path
@@ -157,14 +161,24 @@ def _run_path(path):
 def _run(args):
     with args.config.open("rb") as source:
         config = tomllib.load(source)
+    dataset = config["dataset"]
+    if args.lang == "ja":
+        dataset["subset"] = "ja_jp"
+    elif args.lang == "vi":
+        dataset["subset"] = "vi_vn"
     settings = config.setdefault("run", {})
     if args.split is not None:
-        config["dataset"]["split"] = args.split
+        dataset["split"] = args.split
     if args.mode is not None:
         settings["mode"] = args.mode
     if args.limit is not None:
         settings["limit"] = args.limit
-    run_e01(config, _run_path(args.output))
+    output = _run_path(args.output)
+    if dataset["subset"] == "vi_vn":
+        run_e01_vn(config, output)
+        print("Vietnamese E01 is not implemented yet.")
+        return
+    run_e01_jpn(config, output)
 
 
 def _load_rows(path):
@@ -223,7 +237,7 @@ def _score(args):
         with events.open(encoding="utf-8") as source:
             results["streaming"] = score_streaming_asr(references, (json.loads(line) for line in source))
     results["split"] = split
-    results["versions"] = {package: version(package) for package in ("jiwer", "underthesea")}
+    results["versions"] = {package: version(package) for package in ("jiwer", "fugashi", "unidic-lite", "underthesea")}
     output = json.dumps(results, ensure_ascii=False, indent=2)
     if run_dir is not None:
         with TemporaryDirectory(dir=run_dir) as temporary_dir:
@@ -240,6 +254,7 @@ def main():
     run = commands.add_parser("run", help="Generate ASR predictions from a TOML config")
     run.add_argument("config", type=Path)
     run.add_argument("output", type=Path, help="Run name under results/E01 or an explicit output path")
+    run.add_argument("--lang", choices=("ja", "vi"), help="Override the configured language (vi is reserved)")
     run.add_argument("--split", choices=SPLITS)
     run.add_argument("--mode", choices=("offline", "stream"))
     run.add_argument("--limit", type=int)

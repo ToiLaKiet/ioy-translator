@@ -17,11 +17,11 @@ eda = [
     "soundfile>=0.13,<1",
 ]
 asr-eval = [
+    "fugashi[unidic-lite]>=1.4,<2",
     "jiwer>=4,<5",
     "underthesea>=9,<10",
 ]
 asr-run = [
-    "httpx>=0.28,<1",
     "pyarrow>=27,<28",
     "soundfile>=0.13,<1",
 ]

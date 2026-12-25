@@ -2,7 +2,7 @@
 
 | Category | Metrics |
 |---|---|
-| ASR | Japanese CER, Vietnamese WER with documented segmentation, entity accuracy |
+| ASR | CER and WER for Japanese and Vietnamese, entity accuracy |
 | Translation quality | SacreBLEU (`ja-mecab` for Japanese output), chrF, COMET (validate suitability for JA–VI), terminology accuracy, critical error rate |
 | Streaming latency | First meaningful text latency (TTFT), first commit latency, AL, LAAL, ATD, finalization delay |
 | Stability | Normalized Erasure, revision rate, committed-prefix violations, update intervals |
@@ -10,7 +10,9 @@
 
 ## E01 Scoring
 
-- **CER and WER** use the same text normalization for the reference and hypothesis. JiWER scores Japanese characters with spaces removed and Vietnamese words segmented by Underthesea.
+- **CER** uses JiWER to count character edits after the same normalization on reference and hypothesis, with spaces excluded in both languages.
+- **WER** uses JiWER after word segmentation with fugashi/MeCab and UniDic Lite for Japanese or Underthesea for Vietnamese. [Fugashi](https://github.com/polm/fugashi)
+- `metrics.json` records both rates for each language and the reference-unit and edit counts for each rate under `edit_counts`.
 - **Entity accuracy** counts annotated entity mentions recovered by exact normalized matching. Provide labels with `--entity-labels`.
 - **TTFT and first commit latency** measure elapsed time from replay start to the first visible and committed letter or digit respectively. Report p50, p95 and the number of clips missing each event.
 - **Revision rate** divides edits or deletions of visible text by the number of visible text changes after the first display. Appending text contributes to the denominator. A commit with identical visible text adds no update.
