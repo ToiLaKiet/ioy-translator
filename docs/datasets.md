@@ -15,14 +15,19 @@
   ```bash
   bash scripts/download_datasets.sh
   ```
-- Use `validation` for E01 smoke tests and `test` for baseline scores. The test split has 650 Japanese clips (`ja_jp`) and 857 Vietnamese clips (`vi_vn`). Run and score each language separately. [Run guide](run-experiments.md#e01-asr-only) · [Dataset EDA](dataset-eda.md)
-- To regenerate the standalone E01 reference manifest under `data/processed/`, use the module command.
+- Use `validation` for E01 smoke tests and `test` for baseline scores. The test split has 650 Japanese clips (`ja_jp`) and 857 Vietnamese clips (`vi_vn`). Run and score each language separately. [Run guide](run-experiments.md#e01-asr-only)
+- To regenerate the standalone E01 reference manifest under `data/processed/`, use the [IoY environment](run-experiments.md#environment-setup).
 
   ```bash
-  uv run --group asr-run python -m ioy_research.datasets.fleurs.normalize_asr
+  .venv/bin/python -m ioy_research.datasets.fleurs.normalize_asr
   ```
 
-See the [dataset EDA](dataset-eda.md) for pinned releases, coverage, audio validation and known overlap.
+- To regenerate the analysis in `results/dataset-eda/`, install the `eda` group and run the EDA script.
+
+  ```bash
+  .venv/bin/python -m pip install --group eda
+  .venv/bin/python scripts/eda_datasets.py
+  ```
 
 ## Alignment and Splits
 

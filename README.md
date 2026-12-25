@@ -47,7 +47,8 @@ Both streaming architectures use the same event contract and evaluation harness 
 
 ## Documentation
 
-- [Run experiments](docs/run-experiments.md) covers experiments setup, run commands and scoring.
+- [Environment setup](docs/run-experiments.md#environment-setup) covers creating the IoY and Haas environments with pip or uv.
+- [Run experiments](docs/run-experiments.md#e01-asr-only) covers running and scoring E01.
 - [Datasets](docs/datasets.md) lists data sources, splits and the planned meeting benchmark.
 - [Metrics](docs/metrics.md) defines what to measure and how to compare runs.
 - [Research roadmap](docs/research-roadmap.md) tracks phases, candidate models and the streaming contract.

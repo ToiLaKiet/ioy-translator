@@ -2,6 +2,29 @@
 
 Run the commands from the repository root. See the [experiment plan](../README.md#experiment-plan) for the full list of experiments.
 
+## Environment Setup
+
+### Python and pip
+
+- From the repo root, create `.venv/` and install pip there. `--without-pip` also works on this server, where Python lacks `ensurepip` and the system pip can target the new environment. [pip `--python`](https://pip.pypa.io/en/stable/topics/python-option/)
+
+  ```bash
+  python3.12 -m venv --without-pip .venv
+  python3.12 -m pip --python .venv install 'pip>=25.1'
+  .venv/bin/python -m pip install -e . --group asr-run --group asr-eval
+  ```
+- Pip reads the dependency groups from `pyproject.toml`. Keep the package versions with the run when comparing results across machines.
+- For Haas on the CUDA 12.8 server, create `.venv-haas/` separately. Install the CUDA 12.8 PyTorch wheels before installing Haas-ASR. The two environments use separate dependencies. [Haas-ASR](https://github.com/third-intelligence/Haas-ASR) · [PyTorch CUDA wheels](https://pytorch.org/get-started/previous-versions/)
+
+  ```bash
+  git clone https://github.com/third-intelligence/Haas-ASR.git data/raw/haas-asr
+  git -C data/raw/haas-asr checkout e8764a8b01a3db66b1260eb43b424c3a3536828a
+  python3.12 -m venv --without-pip .venv-haas
+  python3.12 -m pip --python .venv-haas install \
+    --index-url https://download.pytorch.org/whl/cu128 torch==2.11.0 torchaudio==2.11.0
+  python3.12 -m pip --python .venv-haas install ./data/raw/haas-asr
+  ```
+
 ## E01 ASR Only
 
 - Prepare the [FLEURS data](datasets.md#prepare-the-public-data).
@@ -14,11 +37,11 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 
 ### Japanese with Local Haas-ja-v1.5
 
-- Set up the Haas Python environment and place the checkpoint at the path in [e01_haas.toml](../configs/experiments/e01_haas.toml). [Haas-ASR](https://github.com/third-intelligence/Haas-ASR) · [Checkpoint revision](https://huggingface.co/third-intelligence/Haas-ja-v1.5/tree/47249ad)
-- Replace `/path/to/haas-env/bin/python` with the Haas Python path, then run the offline test.
+- Place the checkpoint at the path in [e01_haas.toml](../configs/experiments/e01_haas.toml), then run with the Haas environment's Python. [Checkpoint revision](https://huggingface.co/third-intelligence/Haas-ja-v1.5/tree/47249ad)
 
   ```bash
-  PYTHONPATH=src /path/to/haas-env/bin/python -m ioy_research.benchmarking.e01 run configs/experiments/e01_haas.toml haas-offline-test --lang ja
+  PYTHONPATH=src .venv-haas/bin/python -m ioy_research.benchmarking.e01 run \
+    configs/experiments/e01_haas.toml haas-offline-test --lang ja
   ```
 - For a native streaming smoke test, use a new run name and append `--mode stream --split validation --limit 10`.
 
@@ -31,7 +54,7 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 - Pass the run name to `score`. Add `--entity-labels <file.jsonl>` if annotated references are available.
 
   ```bash
-  uv run --group asr-eval python -m ioy_research.benchmarking.e01 score haas-offline-test
+  .venv/bin/python -m ioy_research.benchmarking.e01 score haas-offline-test
   ```
 - Open `results/E01/<run_name>/metrics.json`. Scoring reads `references.jsonl`, `predictions.jsonl` and `events.jsonl` when present.
 - Use `run.json` to recover the effective run config and Parquet checksum. See [E01 scoring](metrics.md#e01-scoring) for metric definitions.
