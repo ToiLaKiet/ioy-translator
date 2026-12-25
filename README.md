@@ -35,7 +35,7 @@ Both streaming architectures use the same event contract and evaluation harness 
 
 | ID | Experiment | Purpose |
 |---|---|---|
-| [E01](docs/run-experiments.md#e01-asr-only) | ASR only | Compare transcription quality |
+| [E01](docs/run-experiments.md#e01-asr-only) | Japanese and Vietnamese ASR | Measure transcription quality separately with Japanese CER and Vietnamese WER |
 | E02 | MT with gold source transcript | Isolate MT quality without ASR errors |
 | E03 | Offline ASR → MT | Cascade reference |
 | E04 | Offline direct ST | Direct reference |

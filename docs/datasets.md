@@ -15,7 +15,7 @@
   ```bash
   bash scripts/download_datasets.sh
   ```
-- Use `validation` for E01 smoke tests and `test` for the baseline. The [run guide](run-experiments.md#e01-asr-only) shows how to select the split.
+- Use `validation` for E01 smoke tests and `test` for baseline scores. The test split has 650 Japanese clips (`ja_jp`) and 857 Vietnamese clips (`vi_vn`). Run and score each language separately. [Run guide](run-experiments.md#e01-asr-only) · [Dataset EDA](dataset-eda.md)
 - To regenerate the standalone E01 reference manifest under `data/processed/`, use the module command.
 
   ```bash
