@@ -1,18 +1,18 @@
 """Export FLEURS validation/test references for the E01 normalization check.
 
-Run with: uv run --group eda python scripts/normalize_fleurs_asr.py
+Run with: uv run --group asr-run python -m ioy_research.datasets.fleurs.normalize_asr
 """
 
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ioy_research.datasets.fleurs import Fleurs, LANGUAGES
 from ioy_research.evaluation.asr_text import normalize_asr_text
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw" / "fleurs"
-OUTPUT = ROOT / "data" / "processed" / "e01-fleurs-references.jsonl"
+from .fleurs import Fleurs, LANGUAGES
+
+RAW = Path("data/raw/fleurs")
+OUTPUT = Path("data/processed/e01-fleurs-references.jsonl")
 
 
 def main() -> None:
@@ -33,7 +33,7 @@ def main() -> None:
                         empty += not normalized
                     print(f"{subset}/{split}: {len(dataset)} samples, {changed} changed, {empty} empty")
         staged.replace(OUTPUT)
-    print(OUTPUT.relative_to(ROOT))
+    print(OUTPUT)
 
 
 if __name__ == "__main__":

@@ -193,20 +193,21 @@ Each run writes `config.yaml`, `events.jsonl`, `predictions.jsonl`, `metrics.jso
 
 ### E01 ASR benchmark
 
-`datasets/fleurs.py` reads FLEURS clips and references. The E01 runner saves the effective config, Parquet checksum, selected references, and predictions. Live runs also save their event log. Pass a run name to store its files under `results/E01/<run_name>/`.
+`datasets/fleurs/` contains the loader and the standalone reference export. The E01 runner saves the effective config, Parquet checksum, selected references, and predictions. Live runs also save their event log. Pass a run name to store its files under `results/E01/<run_name>/`.
+
+To regenerate the standalone FLEURS reference manifest, run `uv run --group asr-run python -m ioy_research.datasets.fleurs.normalize_asr` from the repo root.
 
 For an HTTP ASR endpoint, edit `configs/experiments/e01_openapi.toml` with its full URL, model and field names. The runner posts one PCM16 WAV per clip as multipart form data. It reads the transcript from the configured JSON field and reuses the same HTTP client. Set `token_env` to the name of an environment variable for a bearer token.
 
 ```bash
-uv run --group asr-run python scripts/run_e01.py configs/experiments/e01_openapi.toml api-validation --split validation --limit 10
-uv run --group asr-eval python scripts/score_e01.py results/E01/api-validation/predictions.jsonl \
-  --references results/E01/api-validation/references.jsonl --split validation
+uv run --group asr-run python scripts/e01.py run configs/experiments/e01_openapi.toml api-validation --split validation --limit 10
+uv run --group asr-eval python scripts/e01.py score api-validation
 ```
 
-For Haas, place the checkpoint at the path in `configs/experiments/e01_haas.toml` and run the same entry point from the Haas environment. Use `--mode stream --split validation --limit 10` for a real-time smoke test and pass `--events <run>/events.jsonl` to the scorer. [Haas-ASR](https://github.com/third-intelligence/Haas-ASR) · [Checkpoint revision](https://huggingface.co/third-intelligence/Haas-ja-v1.5/tree/47249ad)
+For Haas, place the checkpoint at the path in `configs/experiments/e01_haas.toml` and run the same entry point from the Haas environment. Use `--mode stream --split validation --limit 10` for a real-time smoke test and give its run name to `e01.py score`. The score command reads the run manifest and event log and writes `metrics.json` next to the predictions. [Haas-ASR](https://github.com/third-intelligence/Haas-ASR) · [Checkpoint revision](https://huggingface.co/third-intelligence/Haas-ja-v1.5/tree/47249ad)
 
 ```bash
-PYTHONPATH=src /path/to/haas-env/bin/python scripts/run_e01.py configs/experiments/e01_haas.toml haas-offline-test
+PYTHONPATH=src /path/to/haas-env/bin/python scripts/e01.py run configs/experiments/e01_haas.toml haas-offline-test
 ```
 
 To use an existing Python callable, set `backend = "function"` and `entrypoint = "your_module:transcribe"` in `[asr]`. The callable takes mono float32 audio with keyword arguments `sample_rate` and `language`, and returns a transcript string. For live ASR, set `stream_entrypoint = "your_module:start_stream"` and use `--mode stream`. That callable receives `sample_rate` and `language` and returns a session. Its `push(samples)` yields `(committed_text, partial_text)` snapshots and its `finish()` returns the final snapshot. The runner controls when each audio block arrives.
