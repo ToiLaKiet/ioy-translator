@@ -1,0 +1,17 @@
+[dataset]
+subset = "ja_jp"
+split = "test"
+
+[asr]
+backend = "openapi"
+url = "http://127.0.0.1:8000/v1/audio/transcriptions"
+file_field = "file"
+response_field = "text"
+language_field = "language"
+# token_env = "ASR_API_KEY"
+
+[asr.form]
+model = "your-model-id"
+
+[run]
+mode = "offline"

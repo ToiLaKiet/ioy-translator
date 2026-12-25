@@ -1,0 +1,17 @@
+[dataset]
+subset = "ja_jp"
+split = "test"
+
+[asr]
+backend = "haas"
+model = "third-intelligence/Haas-ja-v1.5"
+checkpoint = "data/raw/models/Haas-ja-v1.5.nemo"
+device = "auto"
+chunk_frames = 2
+right_frames = 8
+
+[run]
+mode = "offline"
+batch_size = 4
+block_ms = 80
+warmup = true

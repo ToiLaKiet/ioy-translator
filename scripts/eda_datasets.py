@@ -9,8 +9,9 @@ from pathlib import Path
 from statistics import median, quantiles
 
 import matplotlib
-import pyarrow.parquet as pq
 import soundfile as sf
+
+from ioy_research.datasets.fleurs import Fleurs
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -71,8 +72,7 @@ def read_flores():
 
 
 def read_fleurs(lang, split, lookup):
-    path = RAW / "fleurs" / lang / f"{split}.parquet"
-    parquet = pq.ParquetFile(path)
+    dataset = Fleurs(RAW / "fleurs", lang, split)
     columns = ["id", "path", "audio", "raw_transcription", "num_samples", "gender"]
     texts = defaultdict(set)
     durations = []
@@ -82,32 +82,31 @@ def read_fleurs(lang, split, lookup):
     genders = Counter()
     paths = set()
     empty_text = invalid_audio = sample_count_mismatches = 0
-    for batch in parquet.iter_batches(batch_size=16, columns=columns):
-        for row in batch.to_pylist():
-            path = row["path"]
-            if path:
-                paths.add(path)
-            if row["gender"] is not None:
-                genders[int(row["gender"])] += 1
-            text = normalize(row["raw_transcription"] or "")
-            texts[row["id"]].add(text)
-            text_lengths.append(len(text))
-            empty_text += not text
+    for row in dataset.rows(columns, batch_size=16):
+        path = row["path"]
+        if path:
+            paths.add(path)
+        if row["gender"] is not None:
+            genders[int(row["gender"])] += 1
+        text = normalize(row["raw_transcription"] or "")
+        texts[row["id"]].add(text)
+        text_lengths.append(len(text))
+        empty_text += not text
 
-            try:
-                audio = (row["audio"] or {}).get("bytes") or b""
-                with sf.SoundFile(io.BytesIO(audio)) as wav:
-                    frames, rate, channel_count = wav.frames, wav.samplerate, wav.channels
-                    decoded = wav.read(dtype="float32")
-                    if not frames or len(decoded) != frames:
-                        raise ValueError("Empty or truncated audio")
-            except (ValueError, sf.LibsndfileError):
-                invalid_audio += 1
-                continue
-            sample_rates[rate] += 1
-            channels[channel_count] += 1
-            sample_count_mismatches += frames != row["num_samples"]
-            durations.append(frames / rate)
+        try:
+            audio = (row["audio"] or {}).get("bytes") or b""
+            with sf.SoundFile(io.BytesIO(audio)) as wav:
+                frames, rate, channel_count = wav.frames, wav.samplerate, wav.channels
+                decoded = wav.read(dtype="float32")
+                if not frames or len(decoded) != frames:
+                    raise ValueError("Empty or truncated audio")
+        except (ValueError, sf.LibsndfileError):
+            invalid_audio += 1
+            continue
+        sample_rates[rate] += 1
+        channels[channel_count] += 1
+        sample_count_mismatches += frames != row["num_samples"]
+        durations.append(frames / rate)
 
     references = {}
     for sentence_id, variants in texts.items():
@@ -117,7 +116,7 @@ def read_fleurs(lang, split, lookup):
                 references[sentence_id] = next(iter(reference_rows))
 
     report = {
-        "clips": parquet.metadata.num_rows,
+        "clips": len(dataset),
         "sentence_ids": len(texts),
         "unique_audio_paths": len(paths),
         "empty_text": empty_text,

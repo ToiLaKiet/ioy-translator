@@ -105,6 +105,7 @@ Required lifecycle: `start()`, `stream(audio_chunks)`, `finalize()`, `reset()`.
 
 | Model / system | Role | Notes |
 |---|---|---|
+| [Haas-ja-v1.5](https://huggingface.co/third-intelligence/Haas-ja-v1.5) | E01 Japanese ASR baseline | `verbatim`, offline or native streaming |
 | Whisper + streaming wrapper (e.g., SimulStreaming) | ASR baseline | Transcribe Japanese/Vietnamese; native Whisper translation is into English |
 | M2M100 | MT baseline | Evaluate direct JA–VI and VI–JA |
 | NLLB-200 | MT research baseline | Non-commercial model license |
@@ -189,6 +190,26 @@ benchmark:
 ```
 
 Each run writes `config.yaml`, `events.jsonl`, `predictions.jsonl`, `metrics.json`, and `environment.json` to `results/<run_id>/`. Include model/dataset revisions, hardware, Git commit, and random seed. Store aggregate comparison tables and plots under `results/summary/`.
+
+### E01 ASR benchmark
+
+`datasets/fleurs.py` reads FLEURS clips and references. The E01 runner saves the effective config, Parquet checksum, selected references, and predictions. Live runs also save their event log. Pass a run name to store its files under `results/E01/<run_name>/`.
+
+For an HTTP ASR endpoint, edit `configs/experiments/e01_openapi.toml` with its full URL, model and field names. The runner posts one PCM16 WAV per clip as multipart form data. It reads the transcript from the configured JSON field and reuses the same HTTP client. Set `token_env` to the name of an environment variable for a bearer token.
+
+```bash
+uv run --group asr-run python scripts/run_e01.py configs/experiments/e01_openapi.toml api-validation --split validation --limit 10
+uv run --group asr-eval python scripts/score_e01.py results/E01/api-validation/predictions.jsonl \
+  --references results/E01/api-validation/references.jsonl --split validation
+```
+
+For Haas, place the checkpoint at the path in `configs/experiments/e01_haas.toml` and run the same entry point from the Haas environment. Use `--mode stream --split validation --limit 10` for a real-time smoke test and pass `--events <run>/events.jsonl` to the scorer. [Haas-ASR](https://github.com/third-intelligence/Haas-ASR) · [Checkpoint revision](https://huggingface.co/third-intelligence/Haas-ja-v1.5/tree/47249ad)
+
+```bash
+PYTHONPATH=src /path/to/haas-env/bin/python scripts/run_e01.py configs/experiments/e01_haas.toml haas-offline-test
+```
+
+To use an existing Python callable, set `backend = "function"` and `entrypoint = "your_module:transcribe"` in `[asr]`. The callable takes mono float32 audio with keyword arguments `sample_rate` and `language`, and returns a transcript string. For live ASR, set `stream_entrypoint = "your_module:start_stream"` and use `--mode stream`. That callable receives `sample_rate` and `language` and returns a session. Its `push(samples)` yields `(committed_text, partial_text)` snapshots and its `finish()` returns the final snapshot. The runner controls when each audio block arrives.
 
 ## 9. Implementation Roadmap
 
