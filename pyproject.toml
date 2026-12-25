@@ -16,3 +16,7 @@ eda = [
     "pyarrow>=27,<28",
     "soundfile>=0.13,<1",
 ]
+asr-eval = [
+    "jiwer>=4,<5",
+    "underthesea>=9,<10",
+]

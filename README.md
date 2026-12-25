@@ -192,7 +192,7 @@ Each run writes `config.yaml`, `events.jsonl`, `predictions.jsonl`, `metrics.jso
 
 ## 9. Implementation Roadmap
 
-- [ ] Phase 1 — Python/uv project, typed adapter interfaces, dataset manifests, FLEURS ingestion.
+- [x] Phase 1 — Python/uv project, typed adapter interfaces, dataset manifests, FLEURS ingestion.
 - [ ] Phase 2 — Offline ASR, MT and ST baselines; quality evaluation.
 - [ ] Phase 3 — Real-time replay, event logging, streaming cascade and direct ST.
 - [ ] Phase 4 — Latency/stability metrics and matched comparisons in both directions.
