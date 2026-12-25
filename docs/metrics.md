@@ -1,0 +1,36 @@
+# Evaluation Metrics
+
+| Category | Metrics |
+|---|---|
+| ASR | Japanese CER, Vietnamese WER with documented segmentation, entity accuracy |
+| Translation quality | SacreBLEU (`ja-mecab` for Japanese output), chrF, COMET (validate suitability for JA–VI), terminology accuracy, critical error rate |
+| Streaming latency | First meaningful text latency (TTFT), first commit latency, AL, LAAL, ATD, finalization delay |
+| Stability | Normalized Erasure, revision rate, committed-prefix violations, update intervals |
+| Performance | Computation-aware RTF, p50/p95 inference latency, peak VRAM/RAM, concurrency, API cost per minute |
+
+## E01 Scoring
+
+- **CER and WER** use the same text normalization for the reference and hypothesis. JiWER scores Japanese characters with spaces removed and Vietnamese words segmented by Underthesea.
+- **Entity accuracy** counts annotated entity mentions recovered by exact normalized matching. Provide labels with `--entity-labels`.
+- **TTFT and first commit latency** measure elapsed time from replay start to the first visible and committed letter or digit respectively. Report p50, p95 and the number of clips missing each event.
+- **Revision rate** divides edits or deletions of visible text by the number of visible text changes after the first display. Appending text contributes to the denominator. A commit with identical visible text adds no update.
+
+Use [the E01 run guide](run-experiments.md#e01-asr-only) to produce and score the artifacts.
+
+## Benchmark Protocol
+
+- Replay audio in real time and expose samples only once their playback time arrives.
+- Reuse the same fixed test manifest and directions across comparable pipelines.
+- Use the same hardware for local models and record precision, warm-up and batch size. Record network conditions for API runs.
+- Report computation-aware and policy-only latency separately when both apply.
+- Report mean, p50 and p95 where relevant, failure rates and separate JA→VI and VI→JA scores.
+- Compare points on the quality–latency Pareto frontier. Include stability and resource usage in the comparison.
+- Use SimulEval for applicable simultaneous translation metrics. Record scoring versions, units, tokenization and alignment. [SimulEval](https://github.com/facebookresearch/SimulEval)
+- Use the full event log for stability and document which final or committed token timestamps contribute to latency.
+
+## References
+
+- [SimulEval paper](https://arxiv.org/abs/2007.16193)
+- [Re-translation vs. Streaming](https://arxiv.org/abs/2004.03643)
+- [Length-Adaptive Average Lagging](https://arxiv.org/abs/2206.05807)
+- [SacreBLEU](https://github.com/mjpost/sacrebleu)

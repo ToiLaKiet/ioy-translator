@@ -1,0 +1,39 @@
+# Datasets
+
+| Dataset | Modality | Role |
+|---|---|---|
+| [FLEURS](https://huggingface.co/datasets/google/fleurs) | Speech and parallel text | ASR and speech translation evaluation using `ja_jp` and `vi_vn` |
+| [FLORES-200](https://github.com/facebookresearch/flores/tree/main/flores200) | Parallel text | Isolate MT quality using `jpn_Jpan` and `vie_Latn` |
+| [JaViCorpus](https://github.com/ngovinhtn/JaViCorpus) | Parallel text | Optional training or adaptation |
+| [VNJPTranslate](https://huggingface.co/datasets/haiFrHust/VNJPTranslate) | Parallel text | Optional training after data quality and license review |
+| IoY Meeting Benchmark (planned) | Natural speech, transcripts and translations | Product-domain evaluation |
+
+## Prepare the Public Data
+
+- Download FLEURS and FLORES-200 to `data/raw/`.
+
+  ```bash
+  bash scripts/download_datasets.sh
+  ```
+- Use `validation` for E01 smoke tests and `test` for the baseline. The [run guide](run-experiments.md#e01-asr-only) shows how to select the split.
+- To regenerate the standalone E01 reference manifest under `data/processed/`, use the module command.
+
+  ```bash
+  uv run --group asr-run python -m ioy_research.datasets.fleurs.normalize_asr
+  ```
+
+See the [dataset EDA](dataset-eda.md) for pinned releases, coverage, audio validation and known overlap.
+
+## Alignment and Splits
+
+- Join parallel FLEURS transcripts using verified sentence IDs.
+- Account for overlapping FLEURS and FLORES-200 sentences when selecting training and held-out samples or interpreting results.
+- Keep train, development and test splits fixed. Separate speakers or sessions where the data allows it.
+- Record speech translation samples in JSONL with `id`, `audio_path`, `duration_ms`, `source_lang`, `target_lang`, `source_text`, `target_text`, `split` and `speaker_id` when available.
+
+## IoY Meeting Benchmark
+
+- Collect 500 held-out utterances balanced across both directions.
+- Cover everyday speech, IT meetings, company terms, names, numbers, dates, negation and ambiguity.
+- Extend coverage to longer meetings, noise, pauses and code-switching.
+- Collect recordings with consent and remove sensitive information.
