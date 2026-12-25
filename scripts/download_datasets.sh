@@ -36,4 +36,16 @@ vi_vn validation 274630187
 vi_vn test 691128728
 FILES
 
-fetch "$flores_url" data/raw/flores200/flores200_dataset.tar.gz 25585843
+flores_dir=data/raw/flores200
+flores_archive="$flores_dir/flores200_dataset.tar.gz"
+fetch "$flores_url" "$flores_archive" 25585843
+
+if [[ ! -d "$flores_dir/flores200_dataset" ]]; then
+    (
+        staging=$(mktemp -d "$flores_dir/.extract.XXXXXX")
+        trap 'rm -rf -- "$staging"' EXIT
+        tar --extract --gzip --file "$flores_archive" --directory "$staging" \
+            --no-same-owner --no-same-permissions
+        mv -T -- "$staging/flores200_dataset" "$flores_dir/flores200_dataset"
+    )
+fi

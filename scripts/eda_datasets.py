@@ -2,7 +2,6 @@
 
 import io
 import json
-import tarfile
 import unicodedata
 from collections import Counter, defaultdict
 from itertools import combinations
@@ -46,30 +45,28 @@ def read_flores():
     lookup = {lang: defaultdict(set) for lang in LANGUAGES}
     lengths = {lang: {} for lang in LANGUAGES}
     report = {}
-    archive_path = RAW / "flores200" / "flores200_dataset.tar.gz"
-    with tarfile.open(archive_path, "r:gz") as archive:
-        for split in FLORES_SPLITS:
-            texts = {}
-            for lang, code in LANGUAGES.items():
-                path = f"./flores200_dataset/{split}/{code}.{split}"
-                with archive.extractfile(path) as file:
-                    texts[lang] = file.read().decode("utf-8").splitlines()
-                lengths[lang][split] = [len(normalize(text)) for text in texts[lang]]
+    flores_dir = RAW / "flores200" / "flores200_dataset"
+    for split in FLORES_SPLITS:
+        texts = {}
+        for lang, code in LANGUAGES.items():
+            path = flores_dir / split / f"{code}.{split}"
+            texts[lang] = path.read_text(encoding="utf-8").splitlines()
+            lengths[lang][split] = [len(normalize(text)) for text in texts[lang]]
 
-            pairs = list(zip(*texts.values(), strict=True))
-            normalized_pairs = [tuple(map(normalize, pair)) for pair in pairs]
-            report[split] = {
-                "pairs": len(pairs),
-                "empty_pairs": sum(not all(pair) for pair in normalized_pairs),
-                "duplicate_pairs": len(pairs) - len(set(normalized_pairs)),
-                "text_chars": {
-                    lang: distribution(lengths[lang][split]) for lang in LANGUAGES
-                },
-            }
-            for lang, lines in texts.items():
-                for index, text in enumerate(lines, start=1):
-                    if key := normalize(text):
-                        lookup[lang][key].add((split, index))
+        pairs = list(zip(*texts.values(), strict=True))
+        normalized_pairs = [tuple(map(normalize, pair)) for pair in pairs]
+        report[split] = {
+            "pairs": len(pairs),
+            "empty_pairs": sum(not all(pair) for pair in normalized_pairs),
+            "duplicate_pairs": len(pairs) - len(set(normalized_pairs)),
+            "text_chars": {
+                lang: distribution(lengths[lang][split]) for lang in LANGUAGES
+            },
+        }
+        for lang, lines in texts.items():
+            for index, text in enumerate(lines, start=1):
+                if key := normalize(text):
+                    lookup[lang][key].add((split, index))
     return report, lookup, lengths
 
 

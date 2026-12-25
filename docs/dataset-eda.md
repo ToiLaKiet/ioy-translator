@@ -5,7 +5,7 @@
 | Nguồn | Phiên bản và phạm vi | Vị trí |
 | --- | --- | --- |
 | FLEURS | Revision `70bb2e84b976b7e960aa89f1c648e09c59f894dd`, `ja_jp` và `vi_vn`, đủ train/validation/test | `data/raw/fleurs/` |
-| FLORES-200 | Archive do Meta phát hành, phân tích `jpn_Jpan` và `vie_Latn` trong dev/devtest | `data/raw/flores200/` |
+| FLORES-200 | Archive do Meta phát hành, phân tích `jpn_Jpan` và `vie_Latn` trong dev/devtest | `data/raw/flores200/flores200_dataset/` |
 
 Nguồn phát hành [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/parquet-data) và [Meta FLORES-200](https://github.com/facebookresearch/flores/tree/main/flores200).
 
@@ -42,4 +42,4 @@ bash scripts/download_datasets.sh
 uv run --locked --group eda python scripts/eda_datasets.py
 ```
 
-Kết quả chi tiết nằm tại `results/dataset-eda/summary.json` và `results/dataset-eda/distributions.png`. Audio và kết quả sinh ra nằm trong các thư mục Git bỏ qua.
+Script tải tự giải nén archive FLORES-200. Kết quả chi tiết nằm tại `results/dataset-eda/summary.json` và `results/dataset-eda/distributions.png`. Audio và kết quả sinh ra nằm trong các thư mục Git bỏ qua.
