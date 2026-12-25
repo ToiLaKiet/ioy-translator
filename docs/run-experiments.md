@@ -13,7 +13,7 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 - Run the smoke test. The runner sends one PCM16 WAV per clip as multipart form data.
 
   ```bash
-  uv run --group asr-run python scripts/e01.py run configs/experiments/e01_openapi.toml api-validation --split validation --limit 10
+  uv run --group asr-run python -m ioy_research.benchmarking.e01 run configs/experiments/e01_openapi.toml api-validation --split validation --limit 10
   ```
 
 ### Local Haas-ja-v1.5
@@ -22,7 +22,7 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 - Replace `/path/to/haas-env/bin/python` with the Haas Python path, then run the offline test.
 
   ```bash
-  PYTHONPATH=src /path/to/haas-env/bin/python scripts/e01.py run configs/experiments/e01_haas.toml haas-offline-test
+  PYTHONPATH=src /path/to/haas-env/bin/python -m ioy_research.benchmarking.e01 run configs/experiments/e01_haas.toml haas-offline-test
   ```
 - For a native streaming smoke test, use a new run name and append `--mode stream --split validation --limit 10`.
 
@@ -36,7 +36,7 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 - Pass the run name to `score`. Add `--entity-labels <file.jsonl>` if annotated references are available.
 
   ```bash
-  uv run --group asr-eval python scripts/e01.py score api-validation
+  uv run --group asr-eval python -m ioy_research.benchmarking.e01 score api-validation
   ```
 - Open `results/E01/<run_name>/metrics.json`. Scoring reads `references.jsonl`, `predictions.jsonl` and `events.jsonl` when present.
 - Use `run.json` to recover the effective run config and Parquet checksum. See [E01 scoring](metrics.md#e01-scoring) for metric definitions.
