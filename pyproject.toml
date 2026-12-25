@@ -1,0 +1,11 @@
+[project]
+name = "ioy-research"
+version = "0.1.0"
+description = "Research toolkit for streaming speech translation"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
