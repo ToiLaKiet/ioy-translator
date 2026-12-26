@@ -1,47 +1,68 @@
 import unittest
+from unittest.mock import patch
 
+from ioy_research.benchmarking.e01 import replay_stream
 from ioy_research.evaluation.asr_streaming import score_streaming_asr
 
 
 class StreamingMetricsTests(unittest.TestCase):
-    def test_average_lagging_uses_stable_commit_audio_timestamps(self):
-        references = {"clip": ("ja_jp", "ABCD"), "missing": ("ja_jp", "空")}
+    def test_processing_lag_counts_all_events_for_each_sample(self):
+        references = {"clip": ("ja_jp", "東京"), "second": ("ja_jp", "猫")}
         snapshots = [
-            (100, 80, "", "A", False),
-            (340, 300, "AX", "", False),
-            (620, 600, "ABC", "", False),
-            (1090, 1000, "ABCDE", "", True),
+            ("clip", 100, 80, "", "", False),
+            ("clip", 280, 240, "", "東", False),
+            ("clip", 500, 400, "東", "", False),
+            ("clip", 690, 640, "東京", "", False),
+            ("clip", 900, 800, "東京", "", True),
+            ("second", 80, 80, "猫", "", False),
+            ("second", 100, None, "猫", "", True),
         ]
         events = [
             {
-                "sample_id": "clip",
+                "sample_id": sample_id,
                 "elapsed_ms": elapsed,
-                "source_audio_ms": source,
+                "source_audio_ms": audio,
                 "committed_text": committed,
                 "partial_text": partial,
                 "is_final": final,
             }
-            for elapsed, source, committed, partial, final in snapshots
+            for sample_id, elapsed, audio, committed, partial, final in snapshots
         ]
         scores = score_streaming_asr(references, events)["ja_jp"]
-        self.assertEqual(scores["first_text_latency_ms"]["p50"], 100)
-        self.assertEqual(scores["first_commit_latency_ms"]["p50"], 340)
-        # Stable delays are 300, 600, 600, 1000, 1000. The fifth character is past the AL cutoff.
-        self.assertEqual(scores["average_lagging_ms"], {
-            "mean": 250, "p50": 250, "p95": 250, "observed": 1, "missing": 1,
+        self.assertEqual(list(scores), ["processing_lag_ms"])
+        lag = scores["processing_lag_ms"]
+        self.assertEqual(lag["observed"], 6)
+        self.assertEqual(lag["missing"], 1)
+        self.assertEqual(lag["by_sample"]["clip"], {
+            "mean": 62, "p50": 50, "p95": 100, "observed": 5, "missing": 0,
+        })
+        self.assertEqual(lag["by_sample"]["second"], {
+            "mean": 0, "p50": 0, "p95": 0, "observed": 1, "missing": 1,
         })
 
-    def test_average_lagging_requires_final_audio_duration(self):
-        references = {"clip": ("ja_jp", "東京")}
-        events = [{
-            "sample_id": "clip",
-            "source_audio_ms": 80,
-            "elapsed_ms": 100,
-            "committed_text": "東",
-            "partial_text": "",
-            "is_final": False,
-        }]
-        scores = score_streaming_asr(references, events)["ja_jp"]
-        self.assertEqual(scores["first_commit_latency_ms"]["p50"], 100)
-        self.assertIsNone(scores["average_lagging_ms"]["mean"])
-        self.assertEqual(scores["average_lagging_ms"]["missing"], 1)
+    def test_replay_processing_time_excludes_audio_pacing(self):
+        now = 0.0
+
+        def advance(seconds):
+            nonlocal now
+            now += seconds
+
+        class Session:
+            def push(self, samples):
+                advance(0.001)
+                yield "東", ""
+
+            def finish(self):
+                advance(0.002)
+                return "東京", ""
+
+        events = []
+        with (
+            patch("ioy_research.benchmarking.e01.perf_counter", lambda: now),
+            patch("ioy_research.benchmarking.e01.sleep", advance),
+        ):
+            text, processing = replay_stream(Session(), [0, 0, 0, 0], 2, events.append, sample_rate=1000)
+        self.assertEqual(text, "東京")
+        self.assertAlmostEqual(processing, 0.004)
+        self.assertAlmostEqual(events[-1]["elapsed_ms"], 7)
+        self.assertEqual(events[-1]["source_audio_ms"], 4)

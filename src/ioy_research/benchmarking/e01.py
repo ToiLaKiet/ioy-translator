@@ -22,6 +22,7 @@ def _write_row(output, row):
 def replay_stream(session, audio, block_samples, publish, *, sample_rate):
     """Release each block when its final sample would be available live."""
     start = perf_counter()
+    processing_seconds = 0.0
     previous = ("", "")
     consumed = 0
     sequence = 0
@@ -46,11 +47,15 @@ def replay_stream(session, audio, block_samples, publish, *, sample_rate):
         remaining = start + consumed / sample_rate - perf_counter()
         if remaining > 0:
             sleep(remaining)
+        processing_start = perf_counter()
         for snapshot in session.push(audio[offset:consumed]):
             emit(snapshot)
+        processing_seconds += perf_counter() - processing_start
+    processing_start = perf_counter()
     final = session.finish()
     emit(final, final=True)
-    return "".join(final).strip()
+    processing_seconds += perf_counter() - processing_start
+    return "".join(final).strip(), processing_seconds
 
 
 def run_e01_jpn(config, output: Path):
@@ -113,7 +118,8 @@ def run_e01_jpn(config, output: Path):
             "clips": len(references),
             "backend": getattr(backend, "metadata", {}),
         }
-        (output / "run.json").write_text(json.dumps(run_metadata, indent=2) + "\n", encoding="utf-8")
+        metadata_path = output / "run.json"
+        metadata_path.write_text(json.dumps(run_metadata, indent=2) + "\n", encoding="utf-8")
         with (output / "references.jsonl").open("w", encoding="utf-8") as manifest:
             for reference in references:
                 normalized = normalize_asr_text(reference["reference"])
@@ -123,21 +129,28 @@ def run_e01_jpn(config, output: Path):
         if streaming:
             events = stack.enter_context((output / "events.jsonl").open("w", encoding="utf-8"))
         inputs = zip(references, dataset.audio(limit), strict=True)
+        total_samples = 0
+        total_processing_seconds = 0.0
         for batch in batched(inputs, 1 if streaming else batch_size):
             for ref, (sentence_id, path, _) in batch:
                 if (ref["sentence_id"], ref["path"]) != (sentence_id, path):
                     raise ValueError(f"Audio and reference differ for {ref['sample_id']}")
+            audio_batch = [audio for _, (_, _, audio) in batch]
+            total_samples += sum(len(audio) for audio in audio_batch)
             if streaming:
                 ref, (_, _, audio) = batch[0]
                 session = operation(**audio_options)
-                text = replay_stream(
+                text, processing_seconds = replay_stream(
                     session, audio, SAMPLE_RATE * block_ms // 1000,
                     lambda event: _write_row(events, {"sample_id": ref["sample_id"], **event}),
                     sample_rate=SAMPLE_RATE,
                 )
                 texts = [text]
             else:
-                texts = operation([audio for _, (_, _, audio) in batch], **audio_options)
+                processing_start = perf_counter()
+                texts = list(operation(audio_batch, **audio_options))
+                processing_seconds = perf_counter() - processing_start
+            total_processing_seconds += processing_seconds
             for (ref, _), text in zip(batch, texts, strict=True):
                 if not isinstance(text, str):
                     raise ValueError(f"ASR hypothesis must be a string for {ref['sample_id']}")
@@ -145,6 +158,11 @@ def run_e01_jpn(config, output: Path):
             count = batch[-1][0]["row_index"] + 1
             if streaming or count % 20 == 0:
                 print(f"Transcribed {count} clips", flush=True)
+    run_metadata["timing"] = {
+        "audio_seconds": total_samples / SAMPLE_RATE,
+        "processing_seconds": total_processing_seconds,
+    }
+    metadata_path.write_text(json.dumps(run_metadata, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {len(references)} clips to {output}")
 
 
@@ -226,13 +244,12 @@ def _score(args):
     predictions = {
         sample_id: row["hypothesis"] for sample_id, row in _load_rows(predictions_path).items()
     }
-    labels = {}
-    if args.entity_labels:
-        labels = {
-            sample_id: row["entities"] for sample_id, row in _load_rows(args.entity_labels).items()
-        }
-
-    results = score_asr(references, predictions, labels)
+    results = score_asr(references, predictions)
+    results["rtfx"] = None
+    if run_dir is not None and (metadata_path := run_dir / "run.json").is_file():
+        timing = json.loads(metadata_path.read_text(encoding="utf-8")).get("timing")
+        if timing and timing["processing_seconds"] > 0:
+            results["rtfx"] = timing["audio_seconds"] / timing["processing_seconds"]
     if events is not None:
         with events.open(encoding="utf-8") as source:
             results["streaming"] = score_streaming_asr(references, (json.loads(line) for line in source))
@@ -264,7 +281,6 @@ def main():
     score.add_argument("input", type=Path, help="E01 run name, run directory or predictions JSONL")
     score.add_argument("--references", type=Path, help="Reference manifest override")
     score.add_argument("--split", choices=SPLITS)
-    score.add_argument("--entity-labels", type=Path, help="JSONL with sample_id and a list of type/text entities")
     score.add_argument("--events", type=Path, help="Streaming event log override")
     score.set_defaults(handler=_score)
 

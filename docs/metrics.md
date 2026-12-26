@@ -2,21 +2,19 @@
 
 | Category | Metrics |
 |---|---|
-| ASR | CER and WER for Japanese and Vietnamese, entity accuracy |
+| ASR (E01) | WER, CER, Word Accuracy, inverse real-time factor (RTFx), Processing Lag |
 | Translation quality | SacreBLEU (`ja-mecab` for Japanese output), chrF, COMET (validate suitability for JA–VI), terminology accuracy, critical error rate |
-| Streaming latency | First meaningful text latency (TTFT), first commit latency, AL, LAAL, ATD, finalization delay |
-| Stability | Normalized Erasure, revision rate, committed-prefix violations, update intervals |
-| Performance | Computation-aware RTF, p50/p95 inference latency, peak VRAM/RAM, concurrency, API cost per minute |
+| Streaming translation latency | First meaningful text latency (TTFT), first commit latency, AL, LAAL, ATD, finalization delay |
+| Streaming translation stability | Normalized Erasure, revision rate, committed-prefix violations, update intervals |
+| Translation performance | Computation-aware RTF, p50/p95 inference latency, peak VRAM/RAM, concurrency, API cost per minute |
 
 ## E01 Scoring
 
 - **CER** uses JiWER to count character edits after the same normalization on reference and hypothesis, with spaces excluded in both languages.
 - **WER** uses JiWER after word segmentation with fugashi/MeCab and UniDic Lite for Japanese or Underthesea for Vietnamese. [Fugashi](https://github.com/polm/fugashi)
-- `metrics.json` records both rates for each language and the reference-unit and edit counts for each rate under `edit_counts`.
-- **Entity accuracy** counts annotated entity mentions recovered by exact normalized matching. Provide labels with `--entity-labels`.
-- **TTFT and first commit latency** measure elapsed time from replay start to the first visible and committed letter or digit respectively. Report p50, p95 and the number of clips missing each event.
-- **Average Lagging (AL)** compares the source audio consumed at each stable commit with an ideal schedule that spreads the reference characters evenly over the clip. E01 uses normalized characters without spaces. A reverted suffix gets a new timestamp when committed again. The average stops at the first committed character emitted after the full clip has been consumed, including that character. Report the mean of the per-clip scores, p50, p95 and coverage. This E01 measure uses the audio clock in milliseconds. [SimulEval AL](https://simuleval.readthedocs.io/en/v1.1.0/user_guide/evaluator.html#simuleval.evaluator.scorers.latency_scorer.ALScorer)
-- **Revision rate** divides edits or deletions of visible text by the number of visible text changes after the first display. Appending text contributes to the denominator. A commit with identical visible text adds no update.
+- **Word Accuracy** is `1 - WER` as a fraction. It includes insertion penalties and can be negative when WER exceeds 100%. [Word Accuracy definition](https://www.csc.kth.se/utbildning/kth/kurser/DT2112/DT2112_ASR_2012.pdf#page=27)
+- **RTFx** is total audio duration divided by total measured processing time. Offline timing covers each transcription batch. Streaming timing covers chunk submission, emitted events and finalization. Model loading, audio loading, explicit warm-up and deliberate replay waits are excluded. [RTFx definition](https://github.com/huggingface/audio-transformers-course/blob/main/chapters/en/chapter5/evaluation.mdx)
+- **Processing Lag** is `elapsed_ms - source_audio_ms` for every logged event, including commits or final events with unchanged text. Report the mean, p50, p95 and timestamp counts for each clip and across the full stream run.
 
 Use [the E01 run guide](run-experiments.md#e01-asr-only) to produce and score the artifacts.
 

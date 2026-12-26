@@ -32,8 +32,8 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 
 | Language | FLEURS subset | Baseline | Quality metrics |
 |---|---|---|---|
-| Japanese | `ja_jp` | Haas-ja-v1.5, available offline and with native streaming | CER, WER |
-| Vietnamese | `vi_vn` | Multilingual Whisper `small` is planned. The Vietnamese runner is a placeholder. | CER, WER |
+| Japanese | `ja_jp` | Haas-ja-v1.5, available offline and with native streaming | CER, WER, Word Accuracy |
+| Vietnamese | `vi_vn` | Multilingual Whisper `small` is planned. The Vietnamese runner is a placeholder. | CER, WER, Word Accuracy |
 
 ### Japanese with Local Haas-ja-v1.5
 
@@ -51,10 +51,10 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 
 ### Score and Inspect a Run
 
-- Pass the run name to `score`. Add `--entity-labels <file.jsonl>` if annotated references are available.
+- Pass the run name to `score`.
 
   ```bash
   .venv/bin/python -m ioy_research.benchmarking.e01 score haas-offline-test
   ```
-- Open `results/E01/<run_name>/metrics.json`. Scoring reads `references.jsonl`, `predictions.jsonl` and `events.jsonl` when present.
-- Use `run.json` to recover the effective run config and Parquet checksum. See [E01 scoring](metrics.md#e01-scoring) for metric definitions.
+- Open `results/E01/<run_name>/metrics.json` for CER, WER, Word Accuracy and RTFx. Streaming runs also report Processing Lag for each clip.
+- Use `run.json` to recover the run config, Parquet checksum and measured processing time. Saved runs from before timing was recorded report `rtfx: null`. [E01 scoring](metrics.md#e01-scoring)
