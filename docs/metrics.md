@@ -14,7 +14,7 @@
 - **WER** uses JiWER after word segmentation with fugashi/MeCab and UniDic Lite for Japanese or Underthesea for Vietnamese. [Fugashi](https://github.com/polm/fugashi)
 - **Word Accuracy** is `1 - WER` as a fraction. It includes insertion penalties and can be negative when WER exceeds 100%. [Word Accuracy definition](https://www.csc.kth.se/utbildning/kth/kurser/DT2112/DT2112_ASR_2012.pdf#page=27)
 - **RTFx** is total audio duration divided by total measured processing time. Offline timing covers each transcription batch. Streaming timing covers chunk submission, emitted events and finalization. Model loading, audio loading, explicit warm-up and deliberate replay waits are excluded. [RTFx definition](https://github.com/huggingface/audio-transformers-course/blob/main/chapters/en/chapter5/evaluation.mdx)
-- **Processing Lag** is `elapsed_ms - source_audio_ms` for every logged event, including commits or final events with unchanged text. Report the mean, p50, p95 and timestamp counts for each clip and across the full stream run.
+- **Processing Lag** is `elapsed_ms - source_audio_ms` for every logged event, including commits or final events with unchanged text. Average the valid event lags within each clip. The run-level mean, median (p50) and p95 use these per-clip means, with one value per clip. Run-level coverage counts clips and `by_sample` coverage counts events.
 
 Use [the E01 run guide](run-experiments.md#e01-asr-only) to produce and score the artifacts.
 

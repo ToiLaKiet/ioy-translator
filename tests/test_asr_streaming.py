@@ -6,8 +6,8 @@ from ioy_research.evaluation.asr_streaming import score_streaming_asr
 
 
 class StreamingMetricsTests(unittest.TestCase):
-    def test_processing_lag_counts_all_events_for_each_sample(self):
-        references = {"clip": ("ja_jp", "東京"), "second": ("ja_jp", "猫")}
+    def test_processing_lag_counts_all_events_and_weights_clips_equally(self):
+        references = {"clip": ("ja_jp", "東京"), "second": ("ja_jp", "猫"), "empty": ("ja_jp", "犬")}
         snapshots = [
             ("clip", 100, 80, "", "", False),
             ("clip", 280, 240, "", "東", False),
@@ -31,8 +31,12 @@ class StreamingMetricsTests(unittest.TestCase):
         scores = score_streaming_asr(references, events)["ja_jp"]
         self.assertEqual(list(scores), ["processing_lag_ms"])
         lag = scores["processing_lag_ms"]
-        self.assertEqual(lag["observed"], 6)
+        self.assertEqual(lag["observed"], 2)
         self.assertEqual(lag["missing"], 1)
+        self.assertEqual(lag["mean"], 31)
+        self.assertEqual(lag["median"], 31)
+        self.assertEqual(lag["p50"], 31)
+        self.assertAlmostEqual(lag["p95"], 58.9)
         self.assertEqual(lag["by_sample"]["clip"], {
             "mean": 62, "p50": 50, "p95": 100, "observed": 5, "missing": 0,
         })

@@ -53,12 +53,15 @@ def score_streaming_asr(references, events):
     for sample_id, (subset, _) in references.items():
         by_subset[subset][sample_id] = clips[sample_id].lags_ms
 
-    return {
-        subset: {
+    results = {}
+    for subset, samples in sorted(by_subset.items()):
+        by_sample = {sample_id: _lag_summary(lags) for sample_id, lags in sorted(samples.items())}
+        clip_means = _lag_summary([summary["mean"] for summary in by_sample.values()])
+        results[subset] = {
             "processing_lag_ms": {
-                **_lag_summary([lag for lags in samples.values() for lag in lags]),
-                "by_sample": {sample_id: _lag_summary(lags) for sample_id, lags in sorted(samples.items())},
+                **clip_means,
+                "median": clip_means["p50"],
+                "by_sample": by_sample,
             },
         }
-        for subset, samples in sorted(by_subset.items())
-    }
+    return results
