@@ -15,6 +15,7 @@
 - `metrics.json` records both rates for each language and the reference-unit and edit counts for each rate under `edit_counts`.
 - **Entity accuracy** counts annotated entity mentions recovered by exact normalized matching. Provide labels with `--entity-labels`.
 - **TTFT and first commit latency** measure elapsed time from replay start to the first visible and committed letter or digit respectively. Report p50, p95 and the number of clips missing each event.
+- **Average Lagging (AL)** compares the source audio consumed at each stable commit with an ideal schedule that spreads the reference characters evenly over the clip. E01 uses normalized characters without spaces. A reverted suffix gets a new timestamp when committed again. The average stops at the first committed character emitted after the full clip has been consumed, including that character. Report the mean of the per-clip scores, p50, p95 and coverage. This E01 measure uses the audio clock in milliseconds. [SimulEval AL](https://simuleval.readthedocs.io/en/v1.1.0/user_guide/evaluator.html#simuleval.evaluator.scorers.latency_scorer.ALScorer)
 - **Revision rate** divides edits or deletions of visible text by the number of visible text changes after the first display. Appending text contributes to the denominator. A commit with identical visible text adds no update.
 
 Use [the E01 run guide](run-experiments.md#e01-asr-only) to produce and score the artifacts.
