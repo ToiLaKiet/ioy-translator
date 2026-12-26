@@ -56,5 +56,5 @@ Run the commands from the repository root. See the [experiment plan](../README.m
   ```bash
   .venv/bin/python -m ioy_research.benchmarking.e01 score haas-offline-test
   ```
-- Open `results/E01/<run_name>/metrics.json` for CER, WER, Word Accuracy and RTFx. Streaming runs also report Processing Lag for each clip.
+- Open `results/E01/<run_name>/metrics.json` for CER, WER, Word Accuracy and RTFx. Streaming runs also report Processing Lag across all events.
 - Use `run.json` to recover the run config, Parquet checksum and measured processing time. Saved runs from before timing was recorded report `rtfx: null`. [E01 scoring](metrics.md#e01-scoring)
