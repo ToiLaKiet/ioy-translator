@@ -1,16 +1,48 @@
 """Local Haas-ASR adapter. Import its runtime only when selected."""
 
+import csv
 import hashlib
 import os
+import re
 from importlib.metadata import version
 from pathlib import Path
+
+
+def _load_vocabulary() -> dict[str, list[str]]:
+    """Combine the existing bias terms with the bundled Mercari headwords."""
+    words = {
+        "API": ["エーピーアイ"],
+        "SaaS": ["サース"],
+        "Docker": ["ドッカー"],
+        "GitHub": ["ギットハブ"],
+        "Frontend": ["フロントエンド"],
+        "Backend": ["バックエンド"],
+        "Streaming": ["ストリーミング"],
+        "Fine-tuning": ["ファインチューニング"],
+        "Latency": ["レイテンシ", "レイテンシー"],
+        "Inference": ["インファレンス"],
+        "LLM": ["エルエルエム"],
+    }
+    # Mercari, Inc. Engineer Vocabulary List, CC BY 4.0 (see dictionaries/LICENSE).
+    # https://github.com/mercari/engineer-vocabulary-list/tree/master/csv
+    for path in sorted(Path(__file__).with_name("dictionaries").glob("*.csv")):
+        with path.open(encoding="utf-8-sig", newline="") as source:
+            rows = csv.reader(source)
+            next(rows, None)  # Header
+            for row in rows:
+                if row:
+                    # The first column is Japanese. Brackets and parentheses are study notes.
+                    term = re.sub(r"\[[^\]]*\]|\([^)]*\)", "", row[0].partition("※")[0]).strip()
+                    if term:
+                        words.setdefault(term, [])
+    return words
 
 
 class Haas:
     def __init__(self, model, checkpoint, device="cuda", dtype="auto", chunk_frames=2, right_frames=8):
         import haas_asr
         import torch
-        
+
         device = device if device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu")
         print(f"Using Haas-ASR version {version('haas-asr')} on device {device} with dtype {dtype}")
         checkpoint = Path(checkpoint)
@@ -18,10 +50,11 @@ class Haas:
             digest = hashlib.file_digest(source, "sha256").hexdigest()
         self.haas = haas_asr
         self.mode = "verbatim"
+        self._vocabulary = None
         self.chunk_frames = chunk_frames
         self.right_frames = right_frames
         precision = "auto" if dtype == "auto" else getattr(torch, dtype)
-        
+
         self.model = haas_asr.load_model(str(checkpoint), device=device, dtype=precision)
         parameter = next(self.model.parameters())
         self.metadata = {
@@ -41,22 +74,11 @@ class Haas:
         return self.haas.transcribe(self.model, audios, batch_size=len(audios), mode=self.mode)
 
     def start_stream(self, *, sample_rate, language):
-        vocabulary = haas_asr.Vocabulary({
-            "API": ["エーピーアイ"],
-            "SaaS": ["サース"],
-            "Docker": ["ドッカー"],
-            "GitHub": ["ギットハブ"],
-            "Frontend": ["フロントエンド"],
-            "Backend": ["バックエンド"],
-            "Streaming": ["ストリーミング"],
-            "Fine-tuning": ["ファインチューニング"],
-            "Latency": ["レイテンシ", "レイテンシー"],
-            "Inference": ["インファレンス"],
-            "LLM": ["エルエルエム"]
-        })
         self._check_input(sample_rate, language)
+        if self._vocabulary is None:
+            self._vocabulary = self.haas.Vocabulary(_load_vocabulary())
         session = self.haas.StreamSession(
-            self.model, chunk=self.chunk_frames, right=self.right_frames, mode=self.mode, vocabulary=vocabulary
+            self.model, chunk=self.chunk_frames, right=self.right_frames, mode=self.mode, vocabulary=self._vocabulary
         )
         return _HaasStream(session)
 
