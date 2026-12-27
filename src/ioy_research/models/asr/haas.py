@@ -7,10 +7,12 @@ from pathlib import Path
 
 
 class Haas:
-    def __init__(self, model, checkpoint, device="auto", dtype="auto", chunk_frames=2, right_frames=8):
+    def __init__(self, model, checkpoint, device="cuda", dtype="auto", chunk_frames=2, right_frames=8):
         import haas_asr
         import torch
-
+        
+        device = device if device != "auto" else ("cuda" if torch.cuda.is_available() else "cpu")
+        print(f"Using Haas-ASR version {version('haas-asr')} on device {device} with dtype {dtype}")
         checkpoint = Path(checkpoint)
         with checkpoint.open("rb") as source:
             digest = hashlib.file_digest(source, "sha256").hexdigest()
