@@ -21,6 +21,7 @@ class Haas:
         self.chunk_frames = chunk_frames
         self.right_frames = right_frames
         precision = "auto" if dtype == "auto" else getattr(torch, dtype)
+        
         self.model = haas_asr.load_model(str(checkpoint), device=device, dtype=precision)
         parameter = next(self.model.parameters())
         self.metadata = {
@@ -40,9 +41,22 @@ class Haas:
         return self.haas.transcribe(self.model, audios, batch_size=len(audios), mode=self.mode)
 
     def start_stream(self, *, sample_rate, language):
+        vocabulary = haas_asr.Vocabulary({
+            "API": ["エーピーアイ"],
+            "SaaS": ["サース"],
+            "Docker": ["ドッカー"],
+            "GitHub": ["ギットハブ"],
+            "Frontend": ["フロントエンド"],
+            "Backend": ["バックエンド"],
+            "Streaming": ["ストリーミング"],
+            "Fine-tuning": ["ファインチューニング"],
+            "Latency": ["レイテンシ", "レイテンシー"],
+            "Inference": ["インファレンス"],
+            "LLM": ["エルエルエム"]
+        })
         self._check_input(sample_rate, language)
         session = self.haas.StreamSession(
-            self.model, chunk=self.chunk_frames, right=self.right_frames, mode=self.mode
+            self.model, chunk=self.chunk_frames, right=self.right_frames, mode=self.mode, vocabulary=vocabulary
         )
         return _HaasStream(session)
 
