@@ -80,6 +80,7 @@ class Haas:
         session = self.haas.StreamSession(
             self.model, chunk=self.chunk_frames, right=self.right_frames, mode=self.mode, vocabulary=self._vocabulary
         )
+        
         return _HaasStream(session)
 
     @staticmethod
