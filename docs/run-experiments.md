@@ -58,3 +58,11 @@ Run the commands from the repository root. See the [experiment plan](../README.m
   ```
 - Open `results/E01/<run_name>/metrics.json` for CER, WER, Word Accuracy and RTFx. Streaming runs also report Processing Lag across all events.
 - Use `run.json` to recover the run config, Parquet checksum and measured processing time. Saved runs from before timing was recorded report `rtfx: null`. [E01 scoring](metrics.md#e01-scoring)
+
+## E01b Code-Switching ASR (Planned)
+
+Evaluate how well ASR transcribes a single utterance that includes two languages. E01b follows the monolingual FLEURS baseline in E01. Dataset preparation, a runner and scoring are pending.
+
+- Prepare fixed test manifests for Japanese–English and Vietnamese–English using the planned data sources. [E01b code-switching data](datasets.md#e01b-code-switching-data-planned)
+- Start with offline transcription. For models with streaming support, replay the same audio and score the final transcript using the same references.
+- Save per-utterance WER, CER and LaBSE-based SAER, the per-language WER and CER breakdown where language spans are available, and a summary for each language pair. [E01b scoring](metrics.md#e01b-code-switching-scoring-planned)

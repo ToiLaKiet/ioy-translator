@@ -3,6 +3,8 @@
 | Dataset | Modality | Role |
 |---|---|---|
 | [FLEURS](https://huggingface.co/datasets/google/fleurs) | Speech and parallel text | ASR and speech translation evaluation using `ja_jp` and `vi_vn` |
+| [SwitchLingua audio](https://huggingface.co/datasets/Shelton1013/SwitchLingua_audio) | Speech and transcripts | Planned E01b Japanese–English benchmark |
+| [code_switch_OM](https://huggingface.co/datasets/nhatminh/code_switch_OM) | Speech and transcripts | Planned E01b Vietnamese–English benchmark |
 | [FLORES-200](https://github.com/facebookresearch/flores/tree/main/flores200) | Parallel text | Isolate MT quality using `jpn_Jpan` and `vie_Latn` |
 | [JaViCorpus](https://github.com/ngovinhtn/JaViCorpus) | Parallel text | Optional training or adaptation |
 | [VNJPTranslate](https://huggingface.co/datasets/haiFrHust/VNJPTranslate) | Parallel text | Optional training after data quality and license review |
@@ -35,6 +37,12 @@
 - Account for overlapping FLEURS and FLORES-200 sentences when selecting training and held-out samples or interpreting results.
 - Keep train, development and test splits fixed. Separate speakers or sessions where the data allows it.
 - Record speech translation samples in JSONL with `id`, `audio_path`, `duration_ms`, `source_lang`, `target_lang`, `source_text`, `target_text`, `split` and `speaker_id` when available.
+
+## E01b Code-Switching Data (Planned)
+
+- For Japanese–English, use the `Japanese` audio and its paired `Japanese.csv` from SwitchLingua. The files require authenticated access and acceptance of the dataset terms. Confirm utterance IDs, bilingual references and available splits after access is granted. [SwitchLingua files](https://huggingface.co/datasets/Shelton1013/SwitchLingua_audio/tree/main)
+- For Vietnamese–English, use `audio` and `text` from `code_switch_OM`. The release exposes one `train` split, so assign whole source videos by `youtube_id` when creating held-out splits. Verify the planned test references against the audio because the published transcripts were produced automatically. Use `target_words` and `targets` as hints for English spans and verify those spans against the reference before calculating per-language scores. [code_switch_OM dataset card](https://huggingface.co/datasets/nhatminh/code_switch_OM#code_switch_om)
+- Select utterances with both target languages within the same clip. Use the published test split where available. Otherwise, define held-out splits by speaker or recording where metadata permits. Pin dataset revisions and preserve sample IDs, split, audio location, verbatim bilingual transcript, matrix language and language spans where available.
 
 ## IoY Meeting Benchmark
 
