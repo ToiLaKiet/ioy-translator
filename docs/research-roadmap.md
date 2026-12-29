@@ -13,7 +13,7 @@ The proposed stack includes Python, uv, PyTorch, Transformers, Datasets, SimulEv
 
 ## Code-Switching ASR After E01
 
-- [ ] E01b — Evaluate Japanese–English and Vietnamese–English utterances with the same scoring protocol. Start with an offline transcription baseline, then replay the same test clips for models with streaming support. [Experiment plan](run-experiments.md#e01b-code-switching-asr-planned)
+- [ ] E01b — Evaluate Japanese–English and Vietnamese–English utterances with the same scoring protocol. Start with an offline transcription baseline, then replay the same test clips for models with streaming support. [Experiment plan](run-experiments.md#e01b-code-switching-asr)
 
 ## Candidate Models
 

@@ -36,7 +36,7 @@ Both streaming architectures use the same event contract and evaluation harness 
 | ID | Experiment | Purpose |
 |---|---|---|
 | [E01](docs/run-experiments.md#e01-asr-only) | ASR only | Compare Japanese and Vietnamese transcription accuracy and processing speed |
-| [E01b](docs/run-experiments.md#e01b-code-switching-asr-planned) | Code-switching ASR (planned) | Evaluate bilingual utterances in Japanese–English and Vietnamese–English with WER, CER and LaBSE-based SAER |
+| [E01b](docs/run-experiments.md#e01b-code-switching-asr) | Code-switching ASR | Evaluate Japanese–English utterances with Haas and report WER, CER and LaBSE-based SAER. Vietnamese–English is planned. |
 | E02 | MT with gold source transcript | Isolate MT quality without ASR errors |
 | E03 | Offline ASR → MT | Cascade reference |
 | E04 | Offline direct ST | Direct reference |

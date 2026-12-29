@@ -59,10 +59,23 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 - Open `results/E01/<run_name>/metrics.json` for CER, WER, Word Accuracy and RTFx. Streaming runs also report Processing Lag across all events.
 - Use `run.json` to recover the run config, Parquet checksum and measured processing time. Saved runs from before timing was recorded report `rtfx: null`. [E01 scoring](metrics.md#e01-scoring)
 
-## E01b Code-Switching ASR (Planned)
+## E01b Code-Switching ASR
 
-Evaluate how well ASR transcribes a single utterance that includes two languages. E01b follows the monolingual FLEURS baseline in E01. Dataset preparation, a runner and scoring are pending.
+Haas-ja-v1.5 evaluates the Japanese–English track. Use a fixed JSONL test manifest from the [E01b data sources](datasets.md#e01b-code-switching-data-planned). Each row needs a unique `sample_id`, an `audio_path` relative to the manifest or absolute, and a verbatim bilingual `reference`. Include only Japanese-matrix clips containing both languages. Install FFmpeg to decode SwitchLingua M4A audio. Record the SwitchLingua commit and keep the subset fixed across runs.
 
-- Prepare fixed test manifests for Japanese–English and Vietnamese–English using the planned data sources. [E01b code-switching data](datasets.md#e01b-code-switching-data-planned)
-- Start with offline transcription. For models with streaming support, replay the same audio and score the final transcript using the same references.
-- Save per-utterance WER, CER and LaBSE-based SAER, the per-language WER and CER breakdown where language spans are available, and a summary for each language pair. [E01b scoring](metrics.md#e01b-code-switching-scoring-planned)
+```json
+{"sample_id":"ja-001","audio_path":"Japanese/ja-001.m4a","reference":"来週の deadline を確認します。"}
+```
+
+Start with an offline smoke test and a distinct run name. Set the two shell variables to the manifest path and its source dataset commit before running.
+
+```bash
+PYTHONPATH=src .venv-haas/bin/python -m ioy_research.benchmarking.e01b run \
+  configs/experiments/e01_haas.toml "$e01b_manifest" haas-ja-en-smoke \
+  --dataset-revision "$e01b_revision" --limit 10
+.venv/bin/python -m ioy_research.benchmarking.e01b score haas-ja-en-smoke
+```
+
+For a full run, omit `--limit` and choose a new run name. Repeat with `--mode stream` to replay the same clips in real time without the Haas vocabulary list. Predictions, metrics, per-utterance scores and streaming events are saved under `results/E01b/<run_name>/`.
+
+The score command reports corpus and utterance WER and CER. For SAER, install `sentence-transformers` into the scoring environment and pass `--labse-revision` with a full [LaBSE commit SHA](https://huggingface.co/sentence-transformers/LaBSE/commits/main). The Vietnamese–English track and per-language breakdown are pending. [E01b scoring protocol](metrics.md#e01b-code-switching-scoring-planned)

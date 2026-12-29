@@ -73,12 +73,13 @@ class Haas:
         self._check_input(sample_rate, language)
         return self.haas.transcribe(self.model, audios, batch_size=len(audios), mode=self.mode)
 
-    def start_stream(self, *, sample_rate, language):
+    def start_stream(self, *, sample_rate, language, vocabulary_bias=True):
         self._check_input(sample_rate, language)
-        if self._vocabulary is None:
+        if vocabulary_bias and self._vocabulary is None:
             self._vocabulary = self.haas.Vocabulary(_load_vocabulary())
         session = self.haas.StreamSession(
-            self.model, chunk=self.chunk_frames, right=self.right_frames, mode=self.mode, vocabulary=self._vocabulary
+            self.model, chunk=self.chunk_frames, right=self.right_frames, mode=self.mode,
+            vocabulary=self._vocabulary if vocabulary_bias else None,
         )
         
         return _HaasStream(session)
