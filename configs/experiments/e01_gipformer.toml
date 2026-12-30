@@ -1,0 +1,13 @@
+[dataset]
+subset = "vi_vn"
+split = "test"
+
+[asr]
+backend = "gipformer"
+model = "UnternAI/gipformer-v3-vi-zac2026"
+revision = "0c3229b9854d8577f4ba1a9fd9a5c8aeed09c8b5"
+num_threads = 8
+
+[run]
+mode = "offline"
+batch_size = 4

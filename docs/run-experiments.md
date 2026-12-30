@@ -33,7 +33,7 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 | Language | FLEURS subset | Baseline | Quality metrics |
 |---|---|---|---|
 | Japanese | `ja_jp` | Haas-ja-v1.5, available offline and with native streaming | CER, WER, Word Accuracy |
-| Vietnamese | `vi_vn` | Multilingual Whisper `small` is planned. The Vietnamese runner is a placeholder. | CER, WER, Word Accuracy |
+| Vietnamese | `vi_vn` | Gipformer v3 FP32 ONNX, offline on CPU | CER, WER, Word Accuracy |
 
 ### Japanese with Local Haas-ja-v1.5
 
@@ -45,9 +45,16 @@ Run the commands from the repository root. See the [experiment plan](../README.m
   ```
 - For a native streaming smoke test, use a new run name and append `--mode stream --split validation --limit 10`.
 
-### Vietnamese (Planned)
+### Vietnamese with Gipformer v3
 
-- `--lang vi` selects the Vietnamese placeholder. It exits without loading a model or creating a run directory.
+The [Gipformer config](../configs/experiments/e01_gipformer.toml) pins the Hugging Face checkpoint revision and uses the model card's four-path beam search. The first run downloads the ONNX files. [Model card](https://huggingface.co/UnternAI/gipformer-v3-vi-zac2026)
+
+```bash
+.venv/bin/python -m pip install 'huggingface-hub>=1,<3' 'sherpa-onnx>=1.12,<2'
+.venv/bin/python -m ioy_research.benchmarking.e01 run \
+  configs/experiments/e01_gipformer.toml gipformer-v3-vi-fleurs-test
+.venv/bin/python -m ioy_research.benchmarking.e01 score gipformer-v3-vi-fleurs-test
+```
 
 ### Score and Inspect a Run
 
@@ -61,7 +68,11 @@ Run the commands from the repository root. See the [experiment plan](../README.m
 
 ## E01b Code-Switching ASR
 
-Haas-ja-v1.5 evaluates the Japanese–English track. Use a fixed JSONL test manifest from the [E01b data sources](datasets.md#e01b-code-switching-data-planned). Each row needs a unique `sample_id`, an `audio_path` relative to the manifest or absolute, and a verbatim bilingual `reference`. Include only Japanese-matrix clips containing both languages. Install FFmpeg to decode SwitchLingua M4A audio. Record the SwitchLingua commit and keep the subset fixed across runs.
+Use a fixed JSONL test manifest from the [E01b data sources](datasets.md#e01b-code-switching-data). Each row needs a unique `sample_id`, an `audio_path` relative to the manifest or absolute, and a verbatim bilingual `reference`. Install FFmpeg to decode and resample audio. Pin the data revision and keep the subset fixed across runs.
+
+### Japanese–English with Haas
+
+Include Japanese-matrix clips containing both languages.
 
 ```json
 {"sample_id":"ja-001","audio_path":"Japanese/ja-001.m4a","reference":"来週の deadline を確認します。"}
@@ -78,4 +89,15 @@ PYTHONPATH=src .venv-haas/bin/python -m ioy_research.benchmarking.e01b run \
 
 For a full run, omit `--limit` and choose a new run name. Repeat with `--mode stream` to replay the same clips in real time without the Haas vocabulary list. Predictions, metrics, per-utterance scores and streaming events are saved under `results/E01b/<run_name>/`.
 
-The score command reports corpus and utterance WER and CER. For SAER, install `sentence-transformers` into the scoring environment and pass `--labse-revision` with a full [LaBSE commit SHA](https://huggingface.co/sentence-transformers/LaBSE/commits/main). The Vietnamese–English track and per-language breakdown are pending. [E01b scoring protocol](metrics.md#e01b-code-switching-scoring-planned)
+### Vietnamese–English with Gipformer v3
+
+Use a manifest of Vietnamese-matrix clips containing both languages. Follow the same installation steps as for E01 Vietnamese.
+
+```bash
+.venv/bin/python -m ioy_research.benchmarking.e01b run \
+  configs/experiments/e01_gipformer.toml "$e01b_manifest" gipformer-v3-vi-en \
+  --dataset-revision "$e01b_revision"
+.venv/bin/python -m ioy_research.benchmarking.e01b score gipformer-v3-vi-en
+```
+
+The score command reports corpus and utterance WER and CER for both tracks. For SAER, install `sentence-transformers` into the scoring environment and pass `--labse-revision` with a full LaBSE commit SHA. Per-language scoring requires verified language spans and is planned. [E01b scoring protocol](metrics.md#e01b-code-switching-scoring) · [LaBSE revisions](https://huggingface.co/sentence-transformers/LaBSE/commits/main)

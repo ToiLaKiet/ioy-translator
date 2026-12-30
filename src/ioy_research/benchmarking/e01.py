@@ -58,17 +58,18 @@ def replay_stream(session, audio, block_samples, publish, *, sample_rate):
     return "".join(final).strip(), processing_seconds
 
 
-def run_e01_jpn(config, output: Path):
-    from ioy_research.datasets.fleurs import Fleurs, REVISION, SAMPLE_RATE
+def run_e01(config, output: Path):
+    from ioy_research.datasets.fleurs import Fleurs, LANGUAGES, REVISION, SAMPLE_RATE
     from ioy_research.evaluation.asr_text import normalize_asr_text
     from ioy_research.models.asr.function import FunctionASR
+    from ioy_research.models.asr.gipformer import Gipformer
     from ioy_research.models.asr.haas import Haas
 
-    backends = {"haas": Haas, "function": FunctionASR}
+    backends = {"haas": Haas, "function": FunctionASR, "gipformer": Gipformer}
     asr_config = config["asr"].copy()
     backend_name = asr_config.pop("backend")
     if backend_name not in backends:
-        raise ValueError(f"Unsupported ASR backend {backend_name!r}. Available local backends: haas, function")
+        raise ValueError(f"Unsupported ASR backend {backend_name!r}. Choose from {', '.join(backends)}")
     settings = config.get("run", {})
     mode = settings.get("mode", "offline")
     limit = settings.get("limit")
@@ -76,14 +77,14 @@ def run_e01_jpn(config, output: Path):
     block_ms = settings.get("block_ms", 80)
     if mode not in {"offline", "stream"}:
         raise ValueError("run.mode must be offline or stream")
+    if backend_name == "gipformer" and mode != "offline":
+        raise ValueError("The published Gipformer export supports offline transcription")
     if batch_size < 1 or block_ms < 1 or (limit is not None and limit < 1):
         raise ValueError("batch_size, block_ms and limit must be positive")
     if output.exists():
         raise FileExistsError(output)
 
     dataset_config = config["dataset"]
-    if dataset_config["subset"] != "ja_jp":
-        raise ValueError(f"Unsupported Japanese E01 subset: {dataset_config['subset']}")
     dataset = Fleurs(
         Path(dataset_config.get("root", "data/raw/fleurs")),
         dataset_config["subset"], dataset_config["split"],
@@ -94,7 +95,11 @@ def run_e01_jpn(config, output: Path):
     with dataset.path.open("rb") as source:
         parquet_sha256 = hashlib.file_digest(source, "sha256").hexdigest()
 
-    audio_options = {"sample_rate": SAMPLE_RATE, "language": "ja"}
+    language = LANGUAGES[dataset.subset]
+    expected_language = {"haas": "ja", "gipformer": "vi"}.get(backend_name, language)
+    if language != expected_language:
+        raise ValueError(f"Backend {backend_name} requires language {expected_language}")
+    audio_options = {"sample_rate": SAMPLE_RATE, "language": language}
     streaming = mode == "stream"
     with ExitStack() as stack:
         backend = backends[backend_name](**asr_config)
@@ -166,10 +171,6 @@ def run_e01_jpn(config, output: Path):
     print(f"Wrote {len(references)} clips to {output}")
 
 
-def run_e01_vn(config, output: Path):
-    pass
-
-
 def _run_path(path):
     if len(path.parts) == 1 and path.name != ".." and not path.is_absolute():
         return RESULTS / path
@@ -191,12 +192,7 @@ def _run(args):
         settings["mode"] = args.mode
     if args.limit is not None:
         settings["limit"] = args.limit
-    output = _run_path(args.output)
-    if dataset["subset"] == "vi_vn":
-        run_e01_vn(config, output)
-        print("Vietnamese E01 is not implemented yet.")
-        return
-    run_e01_jpn(config, output)
+    run_e01(config, _run_path(args.output))
 
 
 def _load_rows(path):
@@ -271,7 +267,7 @@ def main():
     run = commands.add_parser("run", help="Generate ASR predictions from a TOML config")
     run.add_argument("config", type=Path)
     run.add_argument("output", type=Path, help="Run name under results/E01 or an explicit output path")
-    run.add_argument("--lang", choices=("ja", "vi"), help="Override the configured language (vi is reserved)")
+    run.add_argument("--lang", choices=("ja", "vi"), help="Override the configured language")
     run.add_argument("--split", choices=SPLITS)
     run.add_argument("--mode", choices=("offline", "stream"))
     run.add_argument("--limit", type=int)

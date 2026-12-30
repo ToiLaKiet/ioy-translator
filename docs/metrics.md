@@ -3,7 +3,7 @@
 | Category | Metrics |
 |---|---|
 | ASR (E01) | WER, CER, Word Accuracy, inverse real-time factor (RTFx), Processing Lag |
-| Code-switching ASR (E01b, planned) | WER and CER on the same bilingual utterance, per-language breakdown, Semantic-Aware Error Rate (SAER) |
+| Code-switching ASR (E01b) | WER and CER on the same bilingual utterance, Semantic-Aware Error Rate (SAER), planned per-language breakdown |
 | Translation quality | SacreBLEU (`ja-mecab` for Japanese output), chrF, COMET (validate suitability for JA–VI), terminology accuracy, critical error rate |
 | Streaming translation latency | First meaningful text latency (TTFT), first commit latency, AL, LAAL, ATD, finalization delay |
 | Streaming translation stability | Normalized Erasure, revision rate, committed-prefix violations, update intervals |
@@ -19,13 +19,13 @@
 
 Use [the E01 run guide](run-experiments.md#e01-asr-only) to produce and score the artifacts.
 
-## E01b Code-Switching Scoring (Planned)
+## E01b Code-Switching Scoring
 
 Use one reference and one ASR hypothesis per test clip, preserving both languages and their order. Report utterance-level scores and separate corpus summaries for Japanese–English and Vietnamese–English.
 
-- **WER** aligns the full bilingual word sequences. Segment Japanese spans with fugashi/MeCab and UniDic Lite, Vietnamese spans with Underthesea and English spans with a fixed English tokenizer. Apply the same normalization and tokenization to reference and hypothesis.
+- **WER** aligns the full bilingual word sequences. For Japanese–English, segment Japanese spans with fugashi/MeCab and UniDic Lite and identify English tokens with a fixed regular expression. For Vietnamese–English, apply Underthesea to the full utterance. Apply the same normalization and tokenization to reference and hypothesis.
 - **CER** aligns the full bilingual character sequences after normalization and space removal. Preserve Vietnamese diacritics and the original writing systems.
-- **Per-language WER and CER** come from that same alignment when language spans can be labeled reliably. Count substitutions and deletions against the reference language and insertions against the inserted token or character's language. Track unassigned insertions separately and include them in the full-utterance score. For corpus WER and CER, divide summed edits by summed reference units at each reporting level.
+- **Per-language WER and CER (planned)** come from that same alignment when language spans can be labeled reliably. Count substitutions and deletions against the reference language and insertions against the inserted token or character's language. Track unassigned insertions separately and include them in the full-utterance score. For corpus WER and CER, divide summed edits by summed reference units at each reporting level.
 - **SAER** embeds the full bilingual reference and hypothesis with LaBSE (Language-agnostic BERT Sentence Embedding). Use cosine distance `d = 1 - cosine(reference_embedding, hypothesis_embedding)` and compute `SAER = (1 - α) × d + α × form_error` per utterance. Use full-utterance CER for Japanese-matrix speech and full-utterance WER for Vietnamese-matrix speech. Report mean utterance SAER per track, with lower scores indicating less error. Record the LaBSE revision and fix `α` before test scoring. The proposed starting value is `0.5`. [SwitchLingua paper, §3.3](https://arxiv.org/html/2506.00087#S3.SS3) · [LaBSE model card](https://huggingface.co/sentence-transformers/LaBSE)
 
 ## Benchmark Protocol

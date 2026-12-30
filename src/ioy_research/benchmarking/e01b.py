@@ -1,4 +1,4 @@
-"""Run the Japanese–English E01b benchmark with Haas-ja-v1.5."""
+"""Run the Japanese–English or Vietnamese–English E01b benchmark."""
 
 import argparse
 import hashlib
@@ -34,6 +34,7 @@ def _audio(path):
 
 
 def _run(args):
+    from ioy_research.models.asr.gipformer import Gipformer
     from ioy_research.models.asr.haas import Haas
 
     output = RESULTS / args.name
@@ -42,11 +43,18 @@ def _run(args):
     with args.config.open("rb") as source:
         config = tomllib.load(source)
     asr = config["asr"].copy()
-    if asr.pop("backend") != "haas":
-        raise ValueError("E01b currently requires the Haas backend")
+    backend_name = asr.pop("backend")
+    backends = {"haas": ("ja-en", Haas), "gipformer": ("vi-en", Gipformer)}
+    if backend_name not in backends:
+        raise ValueError(f"Unsupported E01b backend {backend_name!r}. Choose from {', '.join(backends)}")
+    track, backend_class = backends[backend_name]
+    streaming = args.mode == "stream"
+    if backend_name == "gipformer" and streaming:
+        raise ValueError("The published Gipformer export supports offline transcription")
     settings = config["run"]
     batch_size = settings["batch_size"]
-    block_samples = SAMPLE_RATE * settings["block_ms"] // 1000
+    block_ms = settings.get("block_ms", 80)
+    block_samples = SAMPLE_RATE * block_ms // 1000
     if batch_size < 1 or block_samples < 1 or (args.limit is not None and args.limit < 1):
         raise ValueError("batch_size, block_ms and limit must be positive")
 
@@ -62,9 +70,8 @@ def _run(args):
         if not audio_path.is_file():
             raise FileNotFoundError(audio_path)
 
-    streaming = args.mode == "stream"
-    backend = Haas(**asr)
-    audio_options = {"sample_rate": SAMPLE_RATE, "language": "ja"}
+    backend = backend_class(**asr)
+    audio_options = {"sample_rate": SAMPLE_RATE, "language": track.split("-")[0]}
     processing_seconds = audio_seconds = 0.0
     RESULTS.mkdir(parents=True, exist_ok=True)
     # Publish only complete runs so an interrupted run can reuse its name.
@@ -100,8 +107,8 @@ def _run(args):
             (stage / "events.jsonl").unlink()
         metadata = {
             "config": {"asr": config["asr"], "batch_size": 1 if streaming else batch_size,
-                       "block_ms": settings["block_ms"] if streaming else None},
-            "track": "ja-en",
+                       "block_ms": block_ms if streaming else None},
+            "track": track,
             "mode": args.mode,
             "streaming_vocabulary_bias": False if streaming else None,
             "dataset_revision": args.dataset_revision,
@@ -118,12 +125,16 @@ def _run(args):
 
 
 def _score(args):
-    from ioy_research.evaluation.code_switching import score_ja_en
+    from ioy_research.evaluation.code_switching import score_code_switching
 
     run = RESULTS / args.name
     references = _load_rows(run / "references.jsonl")
     predictions = _load_rows(run / "predictions.jsonl")
-    metrics, utterances = score_ja_en(references, predictions, args.labse_revision)
+    metadata_path = run / "run.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.is_file() else {}
+    metrics, utterances = score_code_switching(
+        references, predictions, track=metadata.get("track", "ja-en"), labse_revision=args.labse_revision,
+    )
     with TemporaryDirectory(dir=run) as temporary:
         staged = Path(temporary)
         with (staged / "utterance_scores.jsonl").open("w", encoding="utf-8") as handle:
