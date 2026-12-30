@@ -25,7 +25,7 @@ flowchart TD
     B -->|JA| J["Haas-ja-v1.5"]
     V --> D{"1. Có cụm nghi ngờ?"}
     J --> D
-    D -->|Không| K["Giữ nguyên"]
+    D -->|Khôxng| K["Giữ nguyên"]
     D -->|Có| G["2. Tìm ứng viên"]
     T["Từ điển dự án"] --> G
     G --> E["3. Kiểm tra âm thanh"]
