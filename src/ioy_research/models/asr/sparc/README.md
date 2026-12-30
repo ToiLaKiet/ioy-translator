@@ -2,62 +2,69 @@
 
 **Selective Phonetic and Acoustic Rescoring for Code-Switching**
 
-SPARC sửa các thuật ngữ tiếng Anh mà Whisper nhận sai trong câu tiếng Việt hoặc tiếng Nhật trước khi dịch. Thiết kế dùng lại đặc trưng âm thanh của Whisper và không cần chạy thêm LLM khi họp.
+SPARC-ASR sửa thuật ngữ tiếng Anh bị nhận sai trong lời nói tiếng Việt hoặc tiếng Nhật trước khi dịch. Mỗi kênh mic chạy **một ASR** theo ngôn ngữ người nói đã chọn. Hai nhánh dùng chung quy trình sửa lỗi, với từ điển phát âm và ngưỡng quyết định riêng.
 
-## Kiến trúc streaming
+## Hai phiên bản
+
+| | SPARC-VI · Việt → Nhật | SPARC-JA · Nhật → Việt |
+|---|---|---|
+| ASR | [Gipformer v3 · UnternAI](https://huggingface.co/UnternAI/gipformer-v3-vi-zac2026) | [Haas-ja-v1.5 · Third Intelligence](https://huggingface.co/third-intelligence/Haas-ja-v1.5) |
+| Giải mã | RNN-T qua sherpa-onnx, `modified_beam_search` | FastConformer + TDT qua [Haas-ASR](https://github.com/third-intelligence/Haas-ASR) |
+| Phụ đề tạm | Ứng dụng giải mã lại cửa sổ audio chồng lấn | `LiveSession(method="draft", mode="verbatim")` |
+| Thuật ngữ | Thử hotwords theo chủ đề cuộc họp | Đăng ký tên chuẩn cùng cách đọc Kana qua `Vocabulary` |
+| So khớp cách đọc | Âm vị tiếng Việt và biến thể phát âm tiếng Anh | Chuỗi mora sau khi chuẩn hóa về Kana |
+
+**Lưu ý về streaming.** Ví dụ chính thức của Gipformer dùng `OfflineRecognizer` cho đoạn ngắn. Với SPARC-VI, dùng VAD để phát hiện khoảng lặng, giải mã lại phần cuối chưa chốt và loại chữ trùng ở biên cửa sổ. Với SPARC-JA, dùng `draft` để còn sửa được phụ đề. Chế độ `stream` của Haas chốt chữ ngay khi phát ra.
+
+## Luồng xử lý
 
 ```mermaid
 flowchart TD
-    A["Audio"] --> B["Whisper ASR"]
-    B --> C["1. Error Detection"]
-    C -->|Có cụm nghi ngờ| D["2. Candidate Generation"]
-    G["Từ điển phát âm và N-best"] --> D
-    D --> E["3. Acoustic Verification"]
-    B -->|Đặc trưng encoder| E
-    E --> F["4. Lightweight Rescorer"]
-    C -->|Giữ nguyên| H["Chốt transcript"]
-    F -->|Sửa hoặc giữ nguyên| H
-    H --> I["Dịch máy"]
+    A["Audio mono 16 kHz"] --> B{"Ngôn ngữ người nói"}
+    B -->|VI| V["Gipformer v3"]
+    B -->|JA| J["Haas-ja-v1.5"]
+    V --> D{"1. Có cụm nghi ngờ?"}
+    J --> D
+    D -->|Không| K["Giữ nguyên"]
+    D -->|Có| G["2. Tìm ứng viên"]
+    T["Từ điển dự án"] --> G
+    G --> E["3. Kiểm tra âm thanh"]
+    E --> R{"4. Đủ bằng chứng để sửa?"}
+    R -->|Không| K
+    R -->|Có| S["Thay cụm từ"]
+    K --> F["Chốt phụ đề và gửi sang dịch máy"]
+    S --> F
 ```
 
-Hiển thị phụ đề tạm ngay. Chỉ sửa phần chưa chốt. Nếu hết thời gian chờ, giữ bản gốc và bỏ qua kết quả đến muộn.
+Hiển thị bản tạm ngay khi có kết quả. SPARC chỉ sửa phần chưa chốt. Nếu hết thời gian chờ, giữ bản ASR gốc và bỏ qua kết quả sửa đến muộn.
 
-## Phương pháp từng module
+## Bốn module dùng chung
 
-### 1. Error Detection — Logistic Regression
+### 1. Error Detection · Phát hiện cụm nghi ngờ
 
-Gom token thành cụm. Ước lượng xác suất lỗi từ độ tin cậy, entropy, chênh lệch xác suất giữa hai token dẫn đầu, mức bất đồng giữa các lần giải mã và độ gần âm với thuật ngữ.
+So sánh các bản tạm liên tiếp và tìm cụm gần âm với thuật ngữ dự án. Nếu có điểm token, bổ sung độ tin cậy và chênh lệch giữa hai token dẫn đầu. Bắt đầu bằng ngưỡng đơn giản, sau đó huấn luyện **Logistic Regression** riêng cho VI và JA trên các cụm đã gán nhãn đúng/sai.
 
-Dùng ngưỡng đơn giản trước khi có dữ liệu gán nhãn để huấn luyện. Chuyển cụm nghi ngờ cùng mốc thời gian sang bước 2.
+### 2. Candidate Generation · Sinh ứng viên
 
-### 2. Candidate Generation — Weighted Levenshtein + N-best
+Dùng **Weighted Levenshtein** trên cách đọc của từng nhánh. Giảm chi phí thay thế cho các cặp âm hay nhầm. Lấy 5 ứng viên gần nhất, gộp với N-best nếu bộ giải mã trả về, loại trùng và luôn giữ cụm gốc. Số đường tìm kiếm trong beam không đảm bảo API trả đủ N-best.
 
-Chuyển cụm nghi ngờ và các cách đọc Việt, Nhật, Anh trong từ điển về cùng bộ ký hiệu âm vị. Khi tính khoảng cách, giảm chi phí thay thế cho các cặp âm thường bị nhầm.
+### 3. Acoustic Verification · Kiểm tra âm thanh
 
-Lấy 5 ứng viên gần nhất, hợp nhất với các phương án Whisper đã sinh (N-best) nếu có, loại trùng và **luôn giữ cụm gốc**.
+Thu hoặc tổng hợp nhiều cách đọc mỗi thuật ngữ. Mã hóa mẫu bằng **chính encoder của từng nhánh** và lưu riêng hai kho đặc trưng. Khi họp, dùng **Subsequence DTW** với khoảng cách cosine để tìm mẫu khớp nhất trong đoạn nói. Chia chi phí cho độ dài đường căn chỉnh.
 
-### 3. Acoustic Verification — Whisper Encoder + Subsequence DTW
+Đây là bước thử nghiệm. Cần lấy được đặc trưng theo từng khung thời gian từ encoder. Nếu chỉ có mốc thời gian của cả cụm, tìm trong cả cụm. Nếu thiếu đặc trưng hoặc mẫu đối chiếu, giữ bản gốc cho trường hợp cần kiểm âm.
 
-- **Trước cuộc họp**, thu hoặc tổng hợp nhiều cách đọc mỗi thuật ngữ. Dùng Whisper Encoder để lưu đặc trưng từng khung âm thanh.
-- **Khi họp**, lấy đặc trưng encoder quanh cụm nghi ngờ. Dùng Subsequence DTW với khoảng cách cosine để so khớp từng mẫu dù tốc độ nói khác nhau.
+### 4. Lightweight Rescorer · Chọn sửa hoặc giữ
 
-Chuẩn hóa chi phí theo độ dài đường căn chỉnh. Chi phí càng thấp, mẫu càng khớp. Đánh dấu riêng ứng viên thiếu mẫu.
+Dùng **Linear Ranker** với điểm `S(h) = w · x(h)`. Kết hợp độ gần âm, điểm DTW, điểm ngữ cảnh KenLM theo ngôn ngữ và cờ nhận biết bản gốc. Chỉ thay khi ứng viên đạt ngưỡng kiểm âm và vượt điểm bản gốc đủ xa. Hiệu chỉnh hai ngưỡng trên cả câu có và không có từ chêm.
 
-### 4. Lightweight Rescorer — Linear Ranker
+## Ví dụ minh họa
 
-Chấm từng ứng viên bằng `S(h) = w · x(h)`. Kết hợp độ giống âm vị, độ khớp audio, điểm ngữ cảnh KenLM, mức ủng hộ trong N-best và cờ nhận biết bản gốc. Khởi đầu với trọng số thủ công, sau đó học trọng số để giảm tỷ lệ lỗi từ kỳ vọng (MWER).
+| Nhánh | Phụ đề tạm | Kết quả mong muốn | Loại xử lý |
+|---|---|---|---|
+| VI | Anh kiểm tra **sơ vơ** giúp em. | Anh kiểm tra **server** giúp em. | Sửa lỗi nhận dạng nếu âm thanh và ngữ cảnh cùng ủng hộ |
+| JA | **ドッカー**を更新してください。 | **Docker**を更新してください。 | Chuẩn hóa cách viết theo từ điển. Cách viết Kana vẫn hợp lệ |
 
-Chỉ sửa khi ứng viên vượt bản gốc đủ xa và có điểm kiểm âm đạt ngưỡng. Hiệu chỉnh cả hai ngưỡng trên tập phát triển có cả câu đơn ngữ.
+## Kiểm thử trước khi triển khai
 
-## Ví dụ
-
-| Bước | Kết quả minh họa |
-| --- | --- |
-| Whisper | Anh deploy lên **sơ vơ** giúp em. |
-| Phát hiện | Khoanh cụm “sơ vơ”. |
-| Sinh ứng viên | sơ vơ, server, surfer, servo |
-| Kiểm âm | Mẫu “server” khớp nhất với đoạn nói. |
-| Xếp hạng | Ngữ cảnh và audio đủ mạnh để chọn “server”. |
-| Chốt | Anh deploy lên **server** giúp em. |
-
-**Cần kiểm chứng** — Bản thử nghiệm giả định có thể đọc logits, mốc thời gian và đặc trưng encoder của Whisper. Hãy so sánh khi bật và tắt DTW trên giọng họp thật, theo dõi tỷ lệ nhận đúng thuật ngữ, tỷ lệ sửa hỏng và độ trễ tăng thêm ở p95.
+Trong từng nhánh, dùng cùng bản ghi để so sánh ASR gốc, ASR có từ điển và ASR có từ điển kèm SPARC. Bật/tắt DTW để đo phần cải thiện riêng. Theo dõi tỷ lệ nhận đúng thuật ngữ, tỷ lệ sửa hỏng và độ trễ p95 từ cuối thuật ngữ đến khi phụ đề ổn định.
