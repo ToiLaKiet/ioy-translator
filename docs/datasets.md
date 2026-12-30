@@ -38,9 +38,9 @@
 - Keep train, development and test splits fixed. Separate speakers or sessions where the data allows it.
 - Record speech translation samples in JSONL with `id`, `audio_path`, `duration_ms`, `source_lang`, `target_lang`, `source_text`, `target_text`, `split` and `speaker_id` when available.
 
-## E01b Code-Switching Data (Planned)
+## E01b Code-Switching Data
 
-- For Japanese–English, use the `Japanese` audio and its paired `Japanese.csv` from SwitchLingua. The files require authenticated access and acceptance of the dataset terms. Confirm utterance IDs, bilingual references and available splits after access is granted. [SwitchLingua files](https://huggingface.co/datasets/Shelton1013/SwitchLingua_audio/tree/main)
+- For Japanese–English, use the `Japanese` audio and its paired `Japanese.csv` from SwitchLingua. The files require authenticated access and acceptance of the dataset terms. At revision `004d29c4285ff505dfef251dc52293b32935e757`, join the 1,335 CSV rows one-to-one with `Japanese/<file_name>`. Use `text` as the released reference and `cs_type` for grouping. The first Haas E01b run used the 1,172 rows with both Japanese-script and Latin letters in the reference. Its paired mode comparison sampled eight clips per `cs_type` with seed 42. [SwitchLingua files](https://huggingface.co/datasets/Shelton1013/SwitchLingua_audio/tree/main)
 - For Vietnamese–English, use `audio` and `text` from `code_switch_OM`. The release exposes one `train` split, so assign whole source videos by `youtube_id` when creating held-out splits. Verify the planned test references against the audio because the published transcripts were produced automatically. Use `target_words` and `targets` as hints for English spans and verify those spans against the reference before calculating per-language scores. [code_switch_OM dataset card](https://huggingface.co/datasets/nhatminh/code_switch_OM#code_switch_om)
 - Select utterances with both target languages within the same clip. Use the published test split where available. Otherwise, define held-out splits by speaker or recording where metadata permits. Pin dataset revisions and preserve sample IDs, split, audio location, verbatim bilingual transcript, matrix language and language spans where available.
 

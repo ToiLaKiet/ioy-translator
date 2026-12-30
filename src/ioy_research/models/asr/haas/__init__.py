@@ -39,7 +39,10 @@ def _load_vocabulary() -> dict[str, list[str]]:
 
 
 class Haas:
-    def __init__(self, model, checkpoint, device="cuda", dtype="auto", chunk_frames=2, right_frames=8):
+    def __init__(
+        self, model, checkpoint, device="cuda", dtype="auto", chunk_frames=2, right_frames=8,
+        decoder_cuda_graphs=None,
+    ):
         import haas_asr
         import torch
 
@@ -56,6 +59,15 @@ class Haas:
         precision = "auto" if dtype == "auto" else getattr(torch, dtype)
 
         self.model = haas_asr.load_model(str(checkpoint), device=device, dtype=precision)
+        if decoder_cuda_graphs is not None:
+            from copy import deepcopy
+
+            from omegaconf import open_dict
+
+            decoding = deepcopy(self.model.cfg.decoding)
+            with open_dict(decoding.greedy):
+                decoding.greedy.use_cuda_graph_decoder = decoder_cuda_graphs
+            self.model.change_decoding_strategy(decoding)
         parameter = next(self.model.parameters())
         self.metadata = {
             "model": model,
@@ -67,6 +79,7 @@ class Haas:
             "torch_threads": torch.get_num_threads(),
             "kda_backend": os.getenv("HAAS_KDA_BACKEND", "auto"),
             "transcription_mode": self.mode,
+            "decoder_cuda_graphs_override": decoder_cuda_graphs,
         }
 
     def transcribe_batch(self, audios, *, sample_rate, language):
